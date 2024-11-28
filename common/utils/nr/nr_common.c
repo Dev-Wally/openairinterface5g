@@ -497,7 +497,7 @@ static bool check_delta_duplex(int index, uint64_t dlfreq_khz, uint64_t ulfreq_k
   return false;
 }
 
-uint16_t get_band(uint64_t downlink_frequency, int32_t delta_duplex, int64_t dlbw, int64_t ulbw)
+uint16_t get_band(uint64_t downlink_frequency, int64_t delta_duplex, int64_t dlbw, int64_t ulbw)
 {
   const int64_t dl_freq_khz = downlink_frequency / 1000;
   const int32_t  delta_duplex_khz = delta_duplex / 1000;
@@ -523,7 +523,7 @@ uint16_t get_band(uint64_t downlink_frequency, int32_t delta_duplex, int64_t dlb
         downlink_frequency, current_band, downlink_frequency+delta_duplex);
 
   AssertFatal(current_band != 0,
-              "Can't find EUTRA band for frequency %" PRIu64 " and duplex_spacing %d\n",
+              "Can't find EUTRA band for frequency %" PRIu64 " and duplex_spacing %ld\n",
               downlink_frequency,
               delta_duplex);
 
