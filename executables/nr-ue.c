@@ -1111,7 +1111,10 @@ void *UE_thread(void *arg)
         readFrame(UE, &tmp, duration_rx_to_tx, true);
 
       // read 2 frames to do initial sync
-      readFrame(UE, &sync_timestamp, duration_rx_to_tx, false);
+      while (true) {
+        if (readFrame(UE, &sync_timestamp, duration_rx_to_tx, false) == 0)
+          break;
+      }
       syncMsg->UE = UE;
       memset(&syncMsg->proc, 0, sizeof(syncMsg->proc));
       pushNotifiedFIFO(&UE->sync_actor.fifo, Msg);
