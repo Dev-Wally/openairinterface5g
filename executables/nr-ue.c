@@ -1090,10 +1090,7 @@ void *UE_thread(void *arg)
         last_scanned_gscn = syncMsg->gscnInfo[syncMsg->numGscn - 1].gscn;
         // set dl freqeuncy for current scan
         fp->dl_CarrierFreq = dlFreq * 1000;
-        nr_rf_card_config_freq(&UE->openair0_cfg[UE->rf_map.card],
-                               0,
-                               fp->dl_CarrierFreq,
-                               0); // no need to set UL freq for cell search
+        nr_rf_card_config_freq(&UE->openair0_cfg[UE->rf_map.card], fp->dl_CarrierFreq, fp->dl_CarrierFreq, 0);
         UE->rfdevice.trx_set_freq_func(&UE->rfdevice, &UE->openair0_cfg[UE->rf_map.card]);
         init_symbol_rotation(fp);
       } else {
