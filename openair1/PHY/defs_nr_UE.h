@@ -329,6 +329,16 @@ typedef struct UE_NR_SCAN_INFO_s {
   int32_t freq_offset_Hz[3][10];
 } UE_NR_SCAN_INFO_t;
 
+typedef struct {
+  int rf_port;
+  int band;
+  uint64_t rf_frequency;
+  int rf_freq_offset;
+  int numerology;
+  int N_RB_DL;
+  int ssb_start;
+} nrUE_cell_params_t;
+
 /// Top-level PHY Data Structure for UE
 typedef struct PHY_VARS_NR_UE_s {
   /// \brief Module ID indicator for this instance
