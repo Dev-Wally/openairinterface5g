@@ -390,6 +390,9 @@ int xran_fh_rx_read_slot(ru_info_t *ru, int *frame, int *slot)
                 pRbMap->prbMap[idxElm].nRBStart,
                 pRbMap->prbMap[idxElm].nRBSize);
           pRbElm = &pRbMap->prbMap[idxElm];
+          if (sym_idx == 0)
+            // ant_id % num_beams_period gives the beam_nb
+            pRbElm->nBeamIndex = ru->beam_id[ant_id % ru->num_beams_period][0];
           int pos_len = 0;
           int neg_len = 0;
 
