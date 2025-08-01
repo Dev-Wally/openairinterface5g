@@ -390,9 +390,13 @@ int xran_fh_rx_read_slot(ru_info_t *ru, int *frame, int *slot)
                 pRbMap->prbMap[idxElm].nRBStart,
                 pRbMap->prbMap[idxElm].nRBSize);
           pRbElm = &pRbMap->prbMap[idxElm];
-          if (sym_idx == 0)
+          if (sym_idx == 0) {
             // ant_id / no of antenna per beam gives the beam_nb
             pRbElm->nBeamIndex = ru->beam_id[ant_id / (ru->nb_rx / ru->num_beams_period)][*slot * XRAN_NUM_OF_SYMBOL_PER_SLOT];
+            // In phy-f-1.0/fhi_lib/lib/api/xran_pkt_cp.h, beamId:15 is of 15bit. -1 set extension bit ef:1 to 1 mistakenly.
+            if (pRbElm->nBeamIndex == -1)
+              pRbElm->nBeamIndex = 32767;
+          }
           int pos_len = 0;
           int neg_len = 0;
 
