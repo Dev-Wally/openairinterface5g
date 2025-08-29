@@ -1834,7 +1834,7 @@ static void handle_ueCapabilityInformation(gNB_RRC_INST *rrc, gNB_RRC_UE_t *UE, 
     // Add to UE context lists
     nr_rrc_add_bearers(rrc, UE, UE->n_initial_pdu, UE->initial_pdus);
     // Trigger bearer setup
-    trigger_bearer_setup(rrc, UE, 0);
+    trigger_bearer_setup(rrc, UE, UE->ambr.dl_br);
   } else {
     rrc_gNB_send_NGAP_INITIAL_CONTEXT_SETUP_RESP(rrc, UE);
     rrc_forward_ue_nas_message(rrc, UE);
@@ -2088,7 +2088,7 @@ static int rrc_gNB_decode_dcch(gNB_RRC_INST *rrc, const f1ap_ul_rrc_message_t *m
           // Add to UE context lists
           nr_rrc_add_bearers(rrc, UE, UE->n_initial_pdu, UE->initial_pdus);
           // Trigger bearer setup
-          trigger_bearer_setup(rrc, UE, 0);
+          trigger_bearer_setup(rrc, UE, UE->ambr.dl_br);
         } else {
           /* we already have capabilities, and no PDU sessions to setup, ack
            * this UE */

@@ -374,6 +374,7 @@ static DRB_nGRAN_to_setup_t fill_e1_drb_to_setup(const drb_t *rrc_drb,
  * Precondition: CU-UP association is checked by callers before invocation. */
 void trigger_bearer_setup(gNB_RRC_INST *rrc, gNB_RRC_UE_t *UE, uint64_t ueAggMaxBitRateDownlink)
 {
+  AssertFatal(ueAggMaxBitRateDownlink != UINT64_MAX, "UE aggregate maximum bitrate must be known by the NG-RAN node");
   AssertFatal(UE->as_security_active, "logic bug: security should be active when activating DRBs\n");
 
   // E1 Bearer Context Setup Request
@@ -477,12 +478,15 @@ int rrc_gNB_process_NGAP_INITIAL_CONTEXT_SETUP_REQ(MessageDef *msg_p, instance_t
   UE->nas_pdu = req->nas_pdu;
 
   if (req->nb_of_pdusessions > 0) {
+    AssertFatal(req->has_ue_ambr, "UE aggregate maximum bitrate is required when there are PDU sessions to setup");
     /* if there are PDU sessions to setup, store them to be created once
      * security (and UE capabilities) are received */
     UE->n_initial_pdu = req->nb_of_pdusessions;
     UE->initial_pdus = calloc_or_fail(UE->n_initial_pdu, sizeof(*UE->initial_pdus));
     for (int i = 0; i < UE->n_initial_pdu; ++i)
       cp_pdusession_resource_item_to_pdusession(&UE->initial_pdus[i], &req->pdusession[i]);
+    UE->ambr.dl_br = req->ue_ambr.br_dl;
+    UE->ambr.ul_br = req->ue_ambr.br_ul;
   }
 
   /* security */
@@ -514,7 +518,7 @@ int rrc_gNB_process_NGAP_INITIAL_CONTEXT_SETUP_REQ(MessageDef *msg_p, instance_t
         return -1;
       }
       nr_rrc_add_bearers(rrc, UE, UE->n_initial_pdu, UE->initial_pdus);
-      trigger_bearer_setup(rrc, UE, 0);
+      trigger_bearer_setup(rrc, UE, UE->ambr.dl_br);
     } else {
       /* no PDU sesion to setup: acknowledge this message, and forward NAS
        * message, if required */
@@ -870,9 +874,13 @@ void rrc_gNB_process_NGAP_PDUSESSION_SETUP_REQ(MessageDef *msg_p, instance_t ins
   }
   // Add to UE context lists
   nr_rrc_add_bearers(rrc, UE, msg->nb_pdusessions_tosetup, to_setup);
+  /** Set AMBR if provided (optional) */
+  if (msg->has_ue_ambr) {
+    UE->ambr.dl_br = msg->ueAggMaxBitRate.br_dl;
+    UE->ambr.ul_br = msg->ueAggMaxBitRate.br_ul;
+  }
   // Trigger bearer setup
-  uint64_t dl_ambr = msg->has_ue_ambr ? msg->ueAggMaxBitRate.br_dl : 0;
-  trigger_bearer_setup(rrc, UE, dl_ambr);
+  trigger_bearer_setup(rrc, UE, UE->ambr.dl_br);
   // Set ongoing_transaction flag to true
   init_delayed_action(&UE->delayed_action);
 }
@@ -1197,8 +1205,11 @@ int rrc_gNB_process_Handover_Request(gNB_RRC_INST *rrc, instance_t instance, nga
   }
   // Add to UE context lists
   nr_rrc_add_bearers(rrc, UE, msg->nb_of_pdusessions, to_setup);
+  // Store UE aggregate maximum bitrate
+  UE->ambr.dl_br = msg->ue_ambr.br_dl;
+  UE->ambr.ul_br = msg->ue_ambr.br_ul;
   // Trigger bearer setup
-  trigger_bearer_setup(rrc, UE, msg->ue_ambr.br_dl);
+  trigger_bearer_setup(rrc, UE, UE->ambr.dl_br);
   return 0;
 }
 
