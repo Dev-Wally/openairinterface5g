@@ -154,18 +154,34 @@ typedef struct {
   char                  localPortStr[256];
 } Gtpv1uReq;
 
+/** @brief Bearer mapped to a GTP-U tunnel (applies to N3-U tunnels only) */
+typedef struct {
+  /** Outgoing QFIs for current bearer: multiple QoS flows can be mapped to a GTP tunnel */
+  uint8_t n_qfis; // 0..MAX_QOS_FLOWS
+  /** QFI mapping: used by N3-U tunnel to identify which bearer handles each QFI in UL direction */
+  uint8_t qfi[MAX_QOS_FLOWS]; // 0..63 (6 bits)
+  /** DRB ID, identifies the Data Radio Bearer to which the QoS flows are mapped */
+  uint8_t rb_id; // 1..32
+} gtpv1u_rb_t;
+
 /** @brief GTP-U Create Tunnel Request */
 typedef struct gtpv1u_gnb_create_tunnel_req_s {
   // UE ID
   ue_id_t ue_id;
   // Outgoing TEID for the GTP tunnel
   teid_t outgoing_teid;
-  // Outgoing QFI
-  int outgoing_qfi;
   // PDU Session ID (1..255) identifies the PDU session
   int pdusession_id;
-  // Incoming RB
+  /** Incoming TEID maps to this bearer ID (1..32) for F1-U, or NO_RB_ID (0x100) for N3-U
+   * For N3-U: SDAP layer routes based on QFI extracted from GTP-U extension header
+   * For F1-U: Direct 1:1 mapping between incoming TEID and DRB ID */
   uint16_t incoming_rb_id;
+  /** Radio bearers: maps a DRB to its associated QoS flows
+   * Used for UL direction: extract QFI from SDAP header, find matching bearer, route to correct DRB
+   * n_rbs=0: F1-U tunnel (no QFI marking, 1 tunnel per DRB)
+   * n_rbs>0: N3-U tunnel (with QFI marking, 1 tunnel per PDU session, multiple DRBs) */
+  uint8_t n_rbs;
+  gtpv1u_rb_t bearers[NR_GTPV1U_MAX_BEARERS_PER_UE];
   // Destination TL address
   transport_layer_addr_t dst_addr;
 } gtpv1u_gnb_create_tunnel_req_t;

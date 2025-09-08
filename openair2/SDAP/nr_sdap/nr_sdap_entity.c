@@ -208,8 +208,6 @@ static void nr_sdap_rx_entity(nr_sdap_entity_t *entity,
                               char *buf,
                               int size)
 {
-  /* The offset of the SDAP header, it might be 0 if has_sdap_rx is not true in the pdcp entity. */
-  int offset=0;
   bool sdap_ul_rx = false;
   bool sdap_dl_rx = false;
   /* If SDAP header is disabled for this entity, bypass header parsing */
@@ -226,10 +224,16 @@ static void nr_sdap_rx_entity(nr_sdap_entity_t *entity,
 
 
   if (is_gnb) { // gNB
+    /** QFI extracted from SDAP header for UL direction (N3-U tunnel)
+     * QFI range: 0..63 (6 bits) */
     if (sdap_ul_rx) { // UL Data/Control PDU with SDAP header
-      offset = SDAP_HDR_LENGTH;
+      int offset = SDAP_HDR_LENGTH;
       nr_sdap_ul_hdr_t *sdap_hdr = (nr_sdap_ul_hdr_t *)buf;
-      LOG_D(SDAP, "RX Entity Received QFI:    %u\n", sdap_hdr->QFI);
+      /** Extract QFI from SDAP header for UL direction
+       * Per TS 37.324 §6.2.2, QFI is carried in SDAP header when SDAP header is present
+       * This QFI will be used in GTP-U extension header (PDU Session Container) for N3-U tunnel */
+      uint8_t qfi = sdap_hdr->QFI;
+      LOG_D(SDAP, "RX Entity Received QFI:    %u\n", qfi);
       LOG_D(SDAP, "RX Entity Received R bit:  %u\n", sdap_hdr->R);
       LOG_D(SDAP, "RX Entity Received DC bit: %u\n", sdap_hdr->DC);
 
@@ -242,22 +246,26 @@ static void nr_sdap_rx_entity(nr_sdap_entity_t *entity,
           LOG_D(SDAP, "RX Entity Received SDAP Control PDU\n");
           break;
       }
+      // Pushing SDAP SDU to GTP-U Layer
+      size_t gtp_len = size - offset;
+      uint8_t *gtp_buf = (uint8_t *)(buf + offset);
+      LOG_D(SDAP, "sending message to gtp size %zu\n", gtp_len);
+      /** Send to GTP-U with QFI marking for N3-U tunnel
+       * Per TS 29.281 §5.2, QFI is carried in PDU Session Container extension header
+       * For F1-U tunnels (qfi=-1), no extension header is added
+       * For N3-U tunnels (qfi>=0), QFI is added to extension header for UL routing at UPF */
+      gtpv1uSendDirectWithQFI(*N3GTPUInst, ue_id, pdusession_id, qfi, gtp_buf, gtp_len);
+    } else {
+      LOG_D(SDAP, "sending message to gtp size %d\n", size);
+      gtpv1uSendDirect(*N3GTPUInst, ue_id, pdusession_id, (uint8_t *)buf, size, false, false);
     }
-
-    uint8_t *gtp_buf = (uint8_t *)(buf + offset);
-    size_t gtp_len = size - offset;
-
-    // Pushing SDAP SDU to GTP-U Layer
-    LOG_D(SDAP, "sending message to gtp size %ld\n", gtp_len);
-    // very very dirty hack gloabl var N3GTPUInst
-    instance_t inst = *N3GTPUInst;
-    gtpv1uSendDirect(inst, ue_id, pdusession_id, gtp_buf, gtp_len, false, false);
   } else { //nrUE
     /*
      * TS 37.324 5.2 Data transfer
      * 5.2.2 Downlink
      * if the DRB from which this SDAP data PDU is received is configured by RRC with the presence of SDAP header.
      */
+    int offset = 0;
     if (sdap_dl_rx) { // DL Data/Control PDU with SDAP header
       offset = SDAP_HDR_LENGTH;
       /*

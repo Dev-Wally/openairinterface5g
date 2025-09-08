@@ -111,12 +111,7 @@ static UP_TL_information_t f1_drb_gtpu_create(const instance_t f1inst,
 {
   UP_TL_information_t out = {0};
 
-  LOG_D(GTPU,
-        "Incoming DRB %d / PDU Session %d - UL TEID %d QFI %d\n",
-        req->incoming_rb_id,
-        req->pdusession_id,
-        req->outgoing_teid,
-        req->outgoing_qfi);
+  LOG_D(GTPU, "Incoming DRB %d / PDU Session %d - UL TEID %d\n", req->incoming_rb_id, req->pdusession_id, req->outgoing_teid);
 
   gtpv1u_gnb_create_tunnel_resp_t resp = {0};
   int ret = gtpv1u_create_ngu_tunnel(f1inst, req, &resp, cu_f1u_data_req, NULL);
@@ -138,18 +133,27 @@ static instance_t get_n3_gtp_instance(void)
   return inst->gtpInstN3;
 }
 
-/** @brief Fill and send request to create GTP-U tunnel (N3) */
+/** @brief Fill and send request to create GTP-U tunnel (N3). One N3-U tunnel request
+ * is sent per PDU session with QFI-to-bearer mapping for internal routing.
+ * @note Multiple QoS flows can be mapped to a single DRB, each QoS flow is mapped to a single QFI
+ * with differentiation by QFI in extension header */
 static UP_TL_information_t n3_gtpu_create(const gtpv1u_gnb_create_tunnel_req_t *req)
 {
   instance_t n3inst = get_n3_gtp_instance();
   UP_TL_information_t out = {0};
 
-  LOG_D(GTPU,
-        "Incoming DRB %d / PDU Session %d - UL TEID %d QFI %d\n",
-        req->incoming_rb_id,
-        req->pdusession_id,
-        req->outgoing_teid,
-        req->outgoing_qfi);
+  /** For N3-U: multiple bearers (DRBs) can share a single tunnel */
+  LOG_D(GTPU, "N3 GTP-U tunnel: PDUSession=%d/n_bearers=%d/UL TEID=0x%08x\n", req->pdusession_id, req->n_rbs, req->outgoing_teid);
+  for (int i = 0; i < req->n_rbs; i++) {
+    /** Multiple QoS flows can be mapped to a single DRB */
+    for (int j = 0; j < req->bearers[i].n_qfis; j++) {
+      LOG_D(GTPU,
+            "N3 GTP-U tunnel - slice (QFI=%d) for DRB=%d/PDU Session=%d\n",
+            req->bearers[i].qfi[j],
+            req->bearers[i].rb_id,
+            req->pdusession_id);
+    }
+  }
 
   gtpv1u_gnb_create_tunnel_resp_t resp = {0};
   int ret = gtpv1u_create_ngu_tunnel(n3inst, req, &resp, nr_pdcp_data_req_drb, sdap_data_req);
@@ -222,6 +226,18 @@ static DRB_nGRAN_setup_t fill_e1_drb_setup(const DRB_nGRAN_to_setup_t *req_drb)
   return resp_drb;
 }
 
+/** @brief Fill GTP-U bearer QFI mapping from a QoS flow list */
+static void fill_gtpu_bearer_qfi(gtpv1u_rb_t *bearer, const qos_flow_to_setup_t *qos_list, uint8_t numQosFlows)
+{
+  bearer->n_qfis = 0;
+  for (int k = 0; k < numQosFlows; k++) {
+    bearer->qfi[bearer->n_qfis++] = qos_list[k].qfi;
+    LOG_D(E1AP, "Adding QFI %ld to GTP-U bearer %d\n", qos_list[k].qfi, bearer->rb_id);
+  }
+  DevAssert(bearer->n_qfis <= MAX_QOS_FLOWS);
+  DevAssert(bearer->n_qfis == numQosFlows);
+}
+
 void e1_bearer_context_setup(const e1ap_bearer_setup_req_t *req)
 {
   bool need_ue_id_mgmt = e1_used();
@@ -247,6 +263,10 @@ void e1_bearer_context_setup(const e1ap_bearer_setup_req_t *req)
    * for each PDU session, a GTP-U N3 Tunnel Create Request
    * and fill the relevant item in E1 Bearer Setup Response */
   for (int i = 0; i < resp.numPDUSessions; ++i) {
+    /** Accumulate bearer-to-QFI mappings for N3-U tunnel creation
+     * Multiple DRBs can share a single N3-U tunnel with QFI marking */
+    gtpv1u_rb_t bearers[MAX_DRBS_PER_UE] = {0};
+    int n_bearers = 0;
     const pdu_session_to_setup_t *req_pdu = req->pduSession + i;
     LOG_I(E1AP, "UE %d: set up PDU session ID %ld (%d bearers)\n", cu_up_ue_id, req_pdu->sessionId, req_pdu->numDRB2Setup);
 
@@ -273,7 +293,7 @@ void e1_bearer_context_setup(const e1ap_bearer_setup_req_t *req)
         teid_t dummy_teid = 0xffff; // we will update later with answer from DU
         in_addr_t dummy_address = {0}; // IPv4, updated later with answer from DU
         gtpv1u_gnb_create_tunnel_req_t f1_tunnel_req = {.incoming_rb_id = req_drb->id,
-                                                        .outgoing_qfi = -1, // don't put PDU session marker in GTP
+                                                        .n_rbs = 0, // no PDU session container in F1 GTP
                                                         .outgoing_teid = dummy_teid,
                                                         .pdusession_id = req_drb->id,
                                                         .ue_id = cu_up_ue_id,
@@ -287,6 +307,12 @@ void e1_bearer_context_setup(const e1ap_bearer_setup_req_t *req)
               up->tl_info.teId,
               up->tl_info.tlAddress);
       }
+
+      /** Allocate next bearer item in the array for N3-U tunnel mapping
+       * and process QoS flows from E1AP request to populate bearer-to-QFIs mapping */
+      gtpv1u_rb_t *bearer = &bearers[n_bearers++];
+      bearer->rb_id = req_drb->id;
+      fill_gtpu_bearer_qfi(bearer, req_drb->qosFlows, req_drb->numQosFlow2Setup);
     }
 
     /* Create PDCP/SDAP entities for each DRB */
@@ -305,10 +331,21 @@ void e1_bearer_context_setup(const e1ap_bearer_setup_req_t *req)
     // N3 GTP-U Tunnel Request for PDU Session
     gtpv1u_gnb_create_tunnel_req_t n3_tunnel_req = {.ue_id = cu_up_ue_id,
                                                     .outgoing_teid = req_pdu->UP_TL_information.teId,
-                                                    .outgoing_qfi = req_pdu->DRBnGRanList[0].qosFlows[0].qfi, // one QFI, use as marking
                                                     .pdusession_id = req_pdu->sessionId,
-                                                    .incoming_rb_id = req_pdu->DRBnGRanList[0].id,
+                                                    /** NO_RB_ID (0x100): SDAP will route based on QFI extracted from GTP-U extension header
+                                                    * For N3-U, incoming TEID doesn't map to a single DRB; routing is QFI-based */
+                                                    .incoming_rb_id = NO_RB_ID,
                                                     .dst_addr.length = 32};
+
+    int total_qfis = 0;
+    for (int i = 0; i < n_bearers; i++) {
+      // Total QoS flows count for range check across all bearers
+      total_qfis += bearers[i].n_qfis;
+      // Copy bearer-to-QFI mappings to tunnel request for UL routing
+      n3_tunnel_req.bearers[n3_tunnel_req.n_rbs++] = bearers[i];
+    }
+    DevAssert(n3_tunnel_req.n_rbs == n_bearers && n3_tunnel_req.n_rbs <= NR_GTPV1U_MAX_BEARERS_PER_UE);
+    DevAssert(total_qfis <= MAX_QOS_FLOWS);
     memcpy(&n3_tunnel_req.dst_addr.buffer, &req_pdu->UP_TL_information.tlAddress, sizeof(uint8_t) * 4); // only IPv4 now
     resp_pdu->tl_info = n3_gtpu_create(&n3_tunnel_req);
 
