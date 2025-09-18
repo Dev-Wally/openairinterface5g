@@ -11,12 +11,12 @@
 -  FAPI (IF2)  : specified by Small Cell Forum (open-nFAPI implementation)
 -  IF1         : F1 in 3GPP Release 15
 
-![Functional Split Architecture](./images/oai_enb_func_split_arch.png)
+![Functional Split Architecture](../images/oai_enb_func_split_arch.png)
 
 
 ## OpenAirInterface Block Diagram
 
-![Block Diagram](./images/oai_enb_block_diagram.png)
+![Block Diagram](../images/oai_enb_block_diagram.png)
 
 ## OpenAirInterface 5G-NR Feature Set
 
@@ -25,7 +25,7 @@
 The following features are valid for the gNB and the 5G-NR UE.
 
 *  Static TDD
-   - Multi TDD pattern supported refer [TDD Configuration](MAC/mac-usage.md)
+   - Multi TDD pattern supported refer [TDD Configuration](../MAC/mac-usage.md)
 *  Static FDD
 *  Normal CP
 *  Subcarrier spacings: 15 and 30kHz (FR1), 120kHz (FR2)
@@ -479,7 +479,7 @@ These modes of operation are supported:
   - NAS configuration and interfacing with RRC
   - Integration with SDAP for user plane data transfer
 
-For detailed implementation status, encoding/decoding support, and unit test coverage, see [5G NAS Implementation Documentation](5Gnas.md).
+For detailed implementation status, encoding/decoding support, and unit test coverage, see [5G NAS Implementation Documentation](../tutorials/5Gnas.md).
 
 ## OpenAirInterface 4G LTE eNB Feature Set
 
@@ -688,6 +688,6 @@ The NAS layer is based on **3GPP 24.301** and implements the following functions
 
 [OAI wiki home](https://gitlab.eurecom.fr/oai/openairinterface5g/wikis/home)
 
-[OAI softmodem build procedure](BUILD.md)
+[OAI softmodem build procedure](../BUILD.md)
 
-[Running the OAI softmodem ](RUNMODEM.md)
+[Running the OAI softmodem ](../usage/RUNMODEM.md)
