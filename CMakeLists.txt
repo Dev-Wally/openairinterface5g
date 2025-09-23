@@ -22,6 +22,8 @@
 cmake_minimum_required (VERSION 3.16)
 project (OpenAirInterface LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
+set(OAI_VERSION 2.3.0)
+set(OAI_SOVERSION 1)
 
 #########################################################
 # Base directories, compatible with legacy OAI building #
@@ -61,6 +63,22 @@ endif()
 ###################################
 include(FindPkgConfig)
 
+
+option(PACKAGING_RPM "By default will create debian packages, with this option willl create rpm packages" OFF)
+option(PACKAGING_NR "Will produce a package containing nr target, configuration files and docs" OFF)
+option(PACKAGING_LTE "Will produce a package containing lte target, configuration files and docs" OFF)
+option(PACKAGING_COMMON "Will produce a package containing common target, configuration files and docs" OFF)
+option(PACKAGING_USRP "Will produce a package containing usrp target, configuration files and docs" OFF)
+option(PACKAGING_PHYSIM "Will produce a package containing physim target, configuration files and docs" OFF)
+
+if(PACKAGING_LTE OR PACKAGING_NR OR PACKAGING_COMMON OR PACKAGING_USRP OR PACKAGING_PHYSIM)
+  set(CMAKE_SKIP_INSTALL_RPATH TRUE)
+  set(CMAKE_BUILD_WITH_INSTALL_RPATH FALSE)
+  set(CMAKE_INSTALL_RPATH "")
+  set(CMAKE_INSTALL_RPATH_USE_LINK_PATH FALSE)
+  set(CMAKE_SKIP_RPATH TRUE)
+endif()
+
 # Check if asn1c is installed, and check if it supports all options we need
 # a user can provide ASN1C_EXEC to override an asn1c to use (e.g., parallel
 # installation)
@@ -87,8 +105,6 @@ set (NFAPI_USER_DIR  ${OPENAIR_DIR}/nfapi/oai_integration)
 set (OPENAIR1_DIR    ${OPENAIR_DIR}/openair1)
 set (OPENAIR2_DIR    ${OPENAIR_DIR}/openair2)
 set (OPENAIR3_DIR    ${OPENAIR_DIR}/openair3)
-set (OPENAIR3_DIR    ${OPENAIR_DIR}/openair3)
-set (OPENAIR_CMAKE   ${OPENAIR_DIR}/cmake_targets)
 
 project (OpenAirInterface)
 
@@ -490,9 +506,10 @@ target_link_libraries(CONFIG_LIB PRIVATE config_internals dl UTIL)
 # CONFIG_LIB is a wrapper around a particular config implementation, default is
 # libconfig in params_libconfig below
 pkg_check_modules(libconfig REQUIRED libconfig)
-add_library(params_libconfig MODULE ${CONFIG_ROOTDIR}/libconfig/config_libconfig.c)
+add_library(params_libconfig SHARED ${CONFIG_ROOTDIR}/libconfig/config_libconfig.c)
 target_include_directories(params_libconfig PRIVATE ${libconfig_INCLUDE_DIRS})
 target_link_libraries(params_libconfig PRIVATE config_internals ${libconfig_LIBRARIES})
+set_target_properties(params_libconfig PROPERTIES VERSION ${OAI_VERSION} SOVERSION ${OAI_SOVERSION})
 
 # shared library loader
 add_library(shlib_loader OBJECT common/utils/load_module_shlib.c)
@@ -789,7 +806,8 @@ set(PHY_NRLDPC_CODINGIF
   ${OPENAIR1_DIR}/PHY/CODING/nrLDPC_coding/nrLDPC_coding_interface_load.c
 )
 
-add_library(dfts MODULE ${OPENAIR1_DIR}/PHY/TOOLS/oai_dfts.c ${OPENAIR1_DIR}/PHY/TOOLS/oai_dfts_neon.c)
+add_library(dfts SHARED ${OPENAIR1_DIR}/PHY/TOOLS/oai_dfts.c ${OPENAIR1_DIR}/PHY/TOOLS/oai_dfts_neon.c)
+set_target_properties(dfts PROPERTIES VERSION ${OAI_VERSION} SOVERSION ${OAI_SOVERSION})
 
 add_library(crc_byte OBJECT ${OPENAIR1_DIR}/PHY/CODING/crc_byte.c)
 
@@ -1676,8 +1694,10 @@ include_directories("${NFAPI_DIR}/nfapi/inc")
 include_directories("${NFAPI_DIR}/sim_common/inc")
 include_directories("${NFAPI_DIR}/pnf_sim/inc")
 
-add_library(oai_iqplayer MODULE ${OPENAIR_DIR}/radio/iqplayer/iqplayer_lib.c)
+add_library(oai_iqplayer SHARED ${OPENAIR_DIR}/radio/iqplayer/iqplayer_lib.c)
 target_link_libraries(oai_iqplayer PRIVATE log_headers)
+set(CMAKE_MODULE_PATH "${OPENAIR_DIR}/cmake_targets/tools/MODULES" "${CMAKE_MODULE_PATH}")
+set_target_properties(oai_iqplayer PROPERTIES VERSION ${OAI_VERSION} SOVERSION ${OAI_SOVERSION})
 
 #################################
 # add executables for operation
@@ -2146,3 +2166,8 @@ add_subdirectory(openair2)
 add_subdirectory(openair3)
 add_subdirectory(radio)
 add_subdirectory(tests)
+
+
+if(PACKAGING_LTE OR PACKAGING_NR OR PACKAGING_COMMON OR PACKAGING_USRP OR PACKAGING_PHYSIM)
+  include("tools/packages/packages.cmake")
+endif()
