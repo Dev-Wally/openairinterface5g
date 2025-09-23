@@ -758,7 +758,7 @@ static void nr_rx_ra_sdu(const module_id_t mod_id,
   gNB_MAC_INST *mac = RC.nrmac[mod_id];
   NR_UE_info_t *UE = find_ra_UE(&mac->UE_info, rnti);
   if (!UE) {
-    LOG_E(NR_MAC, "UL SDU discarded. Couldn't finde UE with RNTI %04x \n", rnti);
+    LOG_E(NR_MAC, "UL SDU discarded. Couldn't find UE with RNTI %04x \n", rnti);
     return;
   }
 
@@ -813,7 +813,7 @@ static void nr_rx_ra_sdu(const module_id_t mod_id,
   // re-initialize ta update variables after RA procedure completion
   UE->UE_sched_ctrl.ta_frame = frame;
 
-  LOG_A(NR_MAC, "%4d.%2d PUSCH with TC_RNTI 0x%04x received correctly\n", frame, slot, rnti);
+  LOG_A(NR_MAC, "%4d.%2d PUSCH with %s 0x%04x received correctly\n", frame, slot, ra->ra_type == RA_2_STEP ? "RA_RNTI" : "TC_RNTI", rnti);
 
   NR_UE_sched_ctrl_t *UE_scheduling_control = &UE->UE_sched_ctrl;
   DevAssert(harq_pid >= 0 && harq_pid < 8);
@@ -906,9 +906,10 @@ static void nr_rx_ra_sdu(const module_id_t mod_id,
     nr_process_mac_pdu(mod_id, UE, CC_id, frame, slot, sdu, sdu_len, -1);
 
     LOG_I(NR_MAC,
-          "Activating scheduling %s for TC_RNTI 0x%04x (state %s)\n",
+          "Activating scheduling %s for %s 0x%04x (state %s)\n",
           ra->ra_type == RA_2_STEP ? "MsgB" : "Msg4",
-          UE->rnti,
+          ra->ra_type == RA_2_STEP ? "MsgB_rnti" : "TC_RNTI",
+          ra->ra_type == RA_2_STEP ? UE->ra->MsgB_rnti : UE->rnti,
           nrra_text[ra->ra_state]);
     ra->ra_state = ra->ra_type == RA_2_STEP ? nrRA_MsgB : nrRA_Msg4;
     LOG_D(NR_MAC, "TC_RNTI 0x%04x next RA state %s\n", UE->rnti, nrra_text[ra->ra_state]);
