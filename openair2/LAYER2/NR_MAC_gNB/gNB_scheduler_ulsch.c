@@ -726,8 +726,9 @@ static void handle_nr_ul_harq(gNB_MAC_INST *nrmac,
 static void handle_msg3_failed_rx(gNB_MAC_INST *mac, NR_RA_t *ra, rnti_t rnti, int harq_round_max)
 {
   // for CFRA (NSA) do not schedule retransmission of msg3
-  if (ra->cfra) {
-    LOG_W(NR_MAC, "UE %04x RA failed at state %s (NSA msg3 reception failed)\n", rnti, nrra_text[ra->ra_state]);
+  // For RA 2-Step consider RA failed if MsgA-PUSCH not detected
+  if (ra->cfra || ra->ra_type == RA_2_STEP) {
+    LOG_W(NR_MAC, "UE %04x RA failed at state %s (%s reception failed)\n", rnti, nrra_text[ra->ra_state], ra->ra_type == RA_2_STEP ? "MsgA-PUSCH" : "NSA Msg3");
     nr_release_ra_UE(mac, rnti);
     return;
   }
