@@ -735,6 +735,10 @@ static void pf_dl(gNB_MAC_INST *mac,
   UEsched_t *iterator = UE_sched;
 
   const int min_rbSize = 5;
+  const int UEperTTI = 4;
+  const int schedUE = max(1, min(UEperTTI, numUE));
+  DevAssert(num_beams == 1);
+  const int rbPerUE = n_rb_sched[0] / schedUE;
 
   /* Loop UE_sched to find max coeff and allocate transmission */
   while (iterator->UE != NULL) {
@@ -795,7 +799,7 @@ static void pf_dl(gNB_MAC_INST *mac,
 
     uint16_t max_rbSize = 1;
 
-    while (rbStart + max_rbSize <= rbStop && !(rballoc_mask[rbStart + max_rbSize + bwp_start] & slbitmap))
+    while (max_rbSize <= rbPerUE && rbStart + max_rbSize <= rbStop && !(rballoc_mask[rbStart + max_rbSize + bwp_start] & slbitmap))
       max_rbSize++;
 
     if (max_rbSize < min_rbSize) {
@@ -912,7 +916,7 @@ static void nr_dlsch_preprocessor(gNB_MAC_INST *mac, post_process_pdsch_t *pp_pd
     n_rb_sched[i] = bw;
 
   int average_agg_level = 4; // TODO find a better estimation
-  int max_sched_ues = bw / (average_agg_level * NR_NB_REG_PER_CCE);
+  int max_sched_ues = 10;
 
   // FAPI cannot handle more than MAX_DCI_CORESET DCIs
   max_sched_ues = min(max_sched_ues, MAX_DCI_CORESET);
