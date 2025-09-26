@@ -759,7 +759,7 @@ static void nr_rx_ra_sdu(const module_id_t mod_id,
   gNB_MAC_INST *mac = RC.nrmac[mod_id];
   NR_UE_info_t *UE = find_ra_UE(&mac->UE_info, rnti);
   if (!UE) {
-    LOG_E(NR_MAC, "UL SDU discarded. Couldn't find UE with RNTI %04x \n", rnti);
+    LOG_D(NR_MAC, "UL SDU discarded. Couldn't find UE with RNTI %04x \n", rnti);
     return;
   }
 
