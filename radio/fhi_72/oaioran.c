@@ -60,6 +60,75 @@ extern notifiedFIFO_t oran_sync_fifo;
 volatile oran_sync_info_t oran_sync_info = {0};
 #endif
 
+extern notifiedFIFO_t ru_dl_sync_fifo;
+
+int32_t symbol_callback(void *args, struct xran_sense_of_time *p_sense_of_time)
+{
+  uint32_t frame = p_sense_of_time->nFrameIdx;
+  uint32_t slot = p_sense_of_time->nSlotIdx;
+  uint32_t subframe = p_sense_of_time->nSubframeIdx;
+  oran_symbol_callback_args_t *callback_args = args;
+
+  const struct xran_fh_config *fh_cfg = get_xran_fh_config(0);
+  const int slots_in_sf = 1 << fh_cfg->frame_conf.nNumerology;
+  uint32_t slot_in_frame = slot + subframe * slots_in_sf;
+
+  if (!first_call_set)
+    return 0;
+
+  struct timespec ts;
+  if (clock_gettime(CLOCK_REALTIME, &ts))
+    abort();
+
+  static int last_frame = 0;
+  // Workaround for a bug in XRAN
+  // In XRAN, time is kept by GPS second and slot within GPS second (tti_counter).
+  // This is translated to 5G time within xran via xran_sfn_at_sec_start. Due to the
+  // way timers are setup in xran, the value of xran_sfn_at_sec_start might be incorrect
+  // at the beginning of the frame, causing the nFrameIdx value returned from xran to be incorrect.
+  // This was observed only when tti_counter == 0
+  int frames_per_second = 100;
+  bool is_xran_bug_triggered = p_sense_of_time->tti_counter == 0 && (last_frame - frames_per_second + 1 + 1024) % 1024 == frame;
+  if (is_xran_bug_triggered) {
+    frame = (frame + frames_per_second) % 1024;
+  }
+
+  if (last_frame != frame) {
+    if (((last_frame + 1024 + 1) % 1024) != frame) {
+      LOG_W(HW, "Frames are not in order. XRAN core might be too slow frame %d last_frame %d\n", frame, last_frame);
+    }
+    last_frame = frame;
+  }
+
+  notifiedFIFO_elt_t *req = newNotifiedFIFO_elt(sizeof(ru_dl_sync_info_t), 0, NULL, NULL);
+  ru_dl_sync_info_t *info = NotifiedFifoData(req);
+  info->frame = frame;
+  info->slot = slot_in_frame;
+  info->symbol = callback_args->start_symbol;
+
+  float slot_duration_uS[] = {1000, 500, 250, 125};
+  float symbol_duration_uS = slot_duration_uS[fh_cfg->frame_conf.nNumerology] / 14;
+
+  // Offset current time to indicate symbol start time
+  int64_t symbol_offset_ns = symbol_duration_uS * RU_SYMBOLS_PER_CALLBACK * 1000;
+  // This happens T1a_min_up before the last symbol OTA.
+  int64_t T1a_offset_ns = fh_cfg->T1a_min_up * 1000;
+  const long one_second_ns = 1000000000L;
+  ts.tv_nsec += T1a_offset_ns - symbol_offset_ns;
+  if (ts.tv_nsec >= one_second_ns) {
+    ts.tv_nsec -= one_second_ns;
+    ts.tv_sec++;
+  }
+  if (ts.tv_nsec < 0) {
+    ts.tv_nsec += one_second_ns;
+    ts.tv_sec--;
+  }
+  info->ts = ts;
+
+  pushNotifiedFIFO(&ru_dl_sync_fifo, req);
+  return 0;
+}
+
 /** @details xran-specific callback, called when all packets for given CC and
  * 1/4, 1/2, 3/4, all symbols of a slot arrived. Currently, only used to get
  * timing information and unblock another thread in xran_fh_rx_read_slot()
@@ -465,6 +534,142 @@ int xran_fh_rx_read_slot(ru_info_t *ru, int *frame, int *slot)
     }
   }
   return (0);
+}
+
+/** @details Read DL IQ data from xran buffers on the O-RU.  If I/Q compression
+ * (bitwidth < 16 bits) is configured, deccompresses the data before writing.
+ *  Prints ON TIME counters every 128 frames.
+ *
+ * Function is blocking and waits for next frame/slot combination. It is unblocked
+ * by oai_xran_fh_rx_callback().
+ */
+int xran_fh_tx_read_slot(uint32_t **txdataF, int nb_tx, int *frame, int *slot, int *symbol, struct timespec *ts)
+{
+  // pull next even from oran_sync_fifo
+  notifiedFIFO_elt_t *res = pullNotifiedFIFO(&ru_dl_sync_fifo);
+  ru_dl_sync_info_t *info = NotifiedFifoData(res);
+
+  *slot = info->slot;
+  *frame = info->frame;
+  *symbol = info->symbol;
+  *ts = info->ts;
+  delNotifiedFIFO_elt(res);
+
+  struct xran_fh_config *fh_cfg = get_xran_fh_config(0);
+  int slots_per_frame = 10 << fh_cfg->frame_conf.nNumerology;
+
+  int tti = slots_per_frame * (*frame) + (*slot);
+
+  const struct xran_fh_init *fh_init = get_xran_fh_init();
+  int fftsize = 1 << fh_cfg->ru_conf.fftSize;
+  int nPRBs = fh_cfg->nDLRBs;
+  oran_buf_list_t *bufs = get_xran_buffers(0);
+
+  for (uint16_t cc_id = 0; cc_id < 1 /*nSectorNum*/; cc_id++) { // OAI does not support multiple CC yet.
+    for (uint8_t ant_id = 0; ant_id < nb_tx; ant_id++) {
+      AssertFatal(txdataF[ant_id] != NULL, "Buffer for ant_idx %d, nb_tx %d is NULL\n", ant_id, nb_tx);
+      const struct xran_frame_config *frame_conf = &get_xran_fh_config(0)->frame_conf;
+      static struct xran_prb_map *pPrbMap;
+      pPrbMap = (struct xran_prb_map *)bufs->dstcp[ant_id][tti % XRAN_N_FE_BUF_LEN].pBuffers->pData;
+      AssertFatal(pPrbMap != NULL, "Invalid prbMap pointer\n");
+      AssertFatal(pPrbMap->cc_id == cc_id && pPrbMap->ru_port_id == 0,
+                  "Invalid PRB map cc_id %u ru_port_id %u\n",
+                  pPrbMap->cc_id,
+                  pPrbMap->ru_port_id);
+
+      int32_t symbol_buffer[nPRBs * N_SC_PER_PRB] __attribute__((aligned(64)));
+      for (int32_t sym_idx = *symbol; sym_idx < *symbol + RU_SYMBOLS_PER_CALLBACK; sym_idx++) {
+        memset(symbol_buffer, 0, sizeof(symbol_buffer));
+        for (int prb_elem_index = 0; prb_elem_index < pPrbMap->nPrbElm; prb_elem_index++) {
+          struct xran_prb_elm *prb_elm = &pPrbMap->prbMap[prb_elem_index];
+          if (is_tdd_ul_symbol(frame_conf, *slot, sym_idx))
+            continue;
+
+          if (sym_idx < prb_elm->nStartSymb || sym_idx > (prb_elm->nStartSymb + prb_elm->numSymb - 1)) {
+            continue;
+          }
+          for (int cplane_sec_idx = 0; cplane_sec_idx < prb_elm->nSecDesc[sym_idx]; cplane_sec_idx++) {
+            struct xran_section_desc *sec_desc = &prb_elm->sec_desc[sym_idx][cplane_sec_idx];
+            if (prb_elm->compMethod == XRAN_COMPMETHOD_NONE) {
+              int start_prb = sec_desc->start_prbu;
+              int num_prb = sec_desc->num_prbu;
+              uint16_t *src = (uint16_t *)sec_desc->pData;
+              uint16_t *dst = (uint16_t *)symbol_buffer;
+              for (int idx = start_prb * N_SC_PER_PRB * 2; idx < (start_prb + num_prb) * N_SC_PER_PRB * 2; idx++) {
+                dst[idx] = (int16_t)ntohs(src[idx]);
+              }
+            } else if (prb_elm->compMethod == XRAN_COMPMETHOD_BLKFLOAT) {
+              struct xranlib_decompress_request bfp_decom_req = {};
+              struct xranlib_decompress_response bfp_decom_rsp = {};
+
+              bfp_decom_req.data_in = (int8_t *)sec_desc->pData;
+              bfp_decom_req.numRBs = sec_desc->num_prbu;
+              bfp_decom_req.len = (3 * prb_elm->iqWidth + 1) * sec_desc->num_prbu;
+              bfp_decom_req.compMethod = prb_elm->compMethod;
+              bfp_decom_req.iqWidth = prb_elm->iqWidth;
+
+              bfp_decom_rsp.data_out = (int16_t *)&symbol_buffer[sec_desc->start_prbu * N_SC_PER_PRB];
+              bfp_decom_rsp.len = 0;
+
+              xranlib_decompress_avx512(&bfp_decom_req, &bfp_decom_rsp);
+            }
+          }
+        }
+
+        int first_carrier_offset = fftsize - (nPRBs * N_SC_PER_PRB / 2);
+        size_t first_copy_size = fftsize - first_carrier_offset;
+        uint32_t *txdataF_symb = &txdataF[ant_id][sym_idx * fftsize];
+        memcpy(&txdataF_symb[first_carrier_offset], &symbol_buffer[0], first_copy_size * sizeof(uint32_t));
+        memcpy(&txdataF_symb[0], &symbol_buffer[first_copy_size], ((nPRBs * N_SC_PER_PRB) - first_copy_size) * sizeof(uint32_t));
+      }
+    }
+  }
+
+  if (*symbol + RU_SYMBOLS_PER_CALLBACK - 1 == 13) {
+    for (uint16_t cc_id = 0; cc_id < 1 /* fh_config->nCC */; cc_id++) { // OAI does not support multiple CC yet.
+      for(uint32_t ant_id = 0; ant_id < fh_cfg->neAxc; ant_id++) {
+        struct xran_prb_map *pRbMap = (struct xran_prb_map *)bufs->dstcp[ant_id][tti % XRAN_N_FE_BUF_LEN].pBuffers->pData;
+        AssertFatal(pRbMap != NULL, "(%d:%d:%d)pRbMap == NULL. Aborting.\n", cc_id, tti % XRAN_N_FE_BUF_LEN, ant_id);
+
+        for (uint32_t sym_id = 0; sym_id < XRAN_NUM_OF_SYMBOL_PER_SLOT; sym_id++) {
+          for (uint32_t idxElm = 0; idxElm < pRbMap->nPrbElm; idxElm++ ) {
+            struct xran_prb_elm *pRbElm = &pRbMap->prbMap[idxElm];
+            pRbElm->nSecDesc[sym_id] = 0; // number of section descriptors per symbol;
+          }
+        }
+      }
+    }
+  }
+
+  static int64_t old_rx_counter[XRAN_PORTS_NUM] = {0};
+  static int64_t old_tx_counter[XRAN_PORTS_NUM] = {0};
+  struct xran_common_counters x_counters[XRAN_PORTS_NUM];
+  if ((*frame & 0x7f) == 0 && *slot == 0 && xran_get_common_counters(gxran_handle, &x_counters[0]) == XRAN_STATUS_SUCCESS) {
+    for (int o_xu_id = 0; o_xu_id < fh_init->xran_ports; o_xu_id++) {
+      LOG_I(HW,
+            "[o-ru %d][rx %7ld pps %7ld kbps %7ld][tx %7ld pps %7ld kbps %7ld] [on_time %ld early %ld late %ld corrupt %ld "
+            "pkt_dupl %ld Invalid_Ext1_packets %ld Total %ld]\n",
+            o_xu_id,
+            x_counters[o_xu_id].rx_counter,
+            x_counters[o_xu_id].rx_counter - old_rx_counter[o_xu_id],
+            x_counters[o_xu_id].rx_bytes_per_sec * 8 / 1000L,
+            x_counters[o_xu_id].tx_counter,
+            x_counters[o_xu_id].tx_counter - old_tx_counter[o_xu_id],
+            x_counters[o_xu_id].tx_bytes_per_sec * 8 / 1000L,
+            x_counters[o_xu_id].Rx_on_time,
+            x_counters[o_xu_id].Rx_early,
+            x_counters[o_xu_id].Rx_late,
+            x_counters[o_xu_id].Rx_corrupt,
+            x_counters[o_xu_id].Rx_pkt_dupl,
+            x_counters[o_xu_id].rx_invalid_ext1_packets,
+            x_counters[o_xu_id].Total_msgs_rcvd);
+      if (x_counters[o_xu_id].rx_counter > old_rx_counter[o_xu_id])
+        old_rx_counter[o_xu_id] = x_counters[o_xu_id].rx_counter;
+      if (x_counters[o_xu_id].tx_counter > old_tx_counter[o_xu_id])
+        old_tx_counter[o_xu_id] = x_counters[o_xu_id].tx_counter;
+    }
+  }
+  return 0;
 }
 
 /** @details Write PDSCH IQ-data from OAI txdataF_BF buffer to xran buffers. If
