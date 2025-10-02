@@ -750,9 +750,9 @@ int xran_fh_rx_read_slot_BySymbol(ru_info_t *ru, int *frame, int *slot)
       // skip processing this slot is TX (no RX in this slot)
       if (!is_tdd_ul_guard_slot(frame_conf, *slot))
         continue;
-      // This loop would better be more inner to avoid confusion and maybe also errors.
       bool sym_start_found = false;
       int32_t sym_start = 0;
+      // This loop would better be more inner to avoid confusion and maybe also errors.
       for (int32_t sym_idx = 0; sym_idx < XRAN_NUM_OF_SYMBOL_PER_SLOT; sym_idx++) {
         /* the callback is for mixed and UL slots. In mixed, we have to
          * skip DL and guard symbols. */
@@ -927,6 +927,8 @@ int xran_fh_tx_send_slot_BySymbol(ru_info_t *ru, int frame, int slot, uint64_t t
       if (!is_tdd_ul_guard_slot(frame_conf, slot)) {
         continue;
       }
+      bool sym_start_found = false;
+      int32_t sym_start = 0;
       // This loop would better be more inner to avoid confusion and maybe also errors.
       for (int32_t sym_idx = 0; sym_idx < XRAN_NUM_OF_SYMBOL_PER_SLOT; sym_idx++) {
         /* the callback is for mixed and UL slots. In mixed, we have to
@@ -934,6 +936,11 @@ int xran_fh_tx_send_slot_BySymbol(ru_info_t *ru, int frame, int slot, uint64_t t
         if (!is_tdd_ul_symbol(frame_conf, slot, sym_idx)) {
           continue;
         }
+        if (!sym_start_found) {
+          sym_start = sym_idx;
+          sym_start_found = true;
+        }
+
         oran_buf_list_t *bufs = get_xran_buffers(ant_id / nb_rx_per_ru);
         uint8_t *pPrbMapData = bufs->dstcp[ant_id % nb_rx_per_ru][tti % XRAN_N_FE_BUF_LEN].pBuffers->pData;
         struct xran_prb_map *pPrbMap = (struct xran_prb_map *)pPrbMapData;
@@ -947,16 +954,17 @@ int xran_fh_tx_send_slot_BySymbol(ru_info_t *ru, int frame, int slot, uint64_t t
         for (idxElm = 0; idxElm < pRbMap->nPrbElm; idxElm++) {
           LOG_D(HW, "prbMap[%d] : PRBstart %d nPRBs %d\n", idxElm, pRbMap->prbMap[idxElm].nRBStart, pRbMap->prbMap[idxElm].nRBSize);
           pRbElm = &pRbMap->prbMap[idxElm];
-          if (first) {
-            // ant_id / no of antenna per beam gives the beam_nb
-            pRbElm->nBeamIndex =
-                ru->beam_id[ant_id / (ru->nb_rx / ru->num_beams_period)][slot * XRAN_NUM_OF_SYMBOL_PER_SLOT + sym_idx];
-            // In phy-f-1.0/fhi_lib/lib/api/xran_pkt_cp.h, beamId:15 is of 15bit. -1 set extension bit ef:1 to 1 mistakenly.
-            if (pRbElm->nBeamIndex == -1) {
-              pRbElm->nBeamIndex = 0;
-            } else {
-              first = 0;
-            }
+          // For Liteon FR2 with RunSlotPrbMapBySymbolEnable xran_prb_map will have xran_prb_elm prbMap[14], each idxElm matches to sym_idx.
+          u_int8_t section_id_tmp = pPrbMap->nPrbElm < XRAN_NUM_OF_SYMBOL_PER_SLOT ? sym_idx - sym_start: sym_idx;
+          if (section_id_tmp != pRbElm->nSectId) {
+              LOG_D(HW,
+                    "tx0 prbMap[%d] : PRBstart %d:%d nPRBs %d:%d nSectId %d != sym_idx %d:%d\n",
+                    idxElm,
+                    pRbMap->prbMap[idxElm].nRBStart, pRbMap->prbMap[idxElm].UP_nRBStart,
+                    pRbMap->prbMap[idxElm].nRBSize, pRbMap->prbMap[idxElm].UP_nRBSize,
+                    pRbMap->prbMap[idxElm].nSectId, sym_idx, section_id_tmp
+                    );
+            continue;
           }
         }
       }
