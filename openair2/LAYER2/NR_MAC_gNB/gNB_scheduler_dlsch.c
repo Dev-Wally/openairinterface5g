@@ -587,6 +587,18 @@ static bool allocate_dl_retransmission(module_id_t module_id,
   return true;
 }
 
+static void ack_reconfig(gNB_MAC_INST *mac, NR_UE_info_t *UE)
+{
+  if (UE->reconfigSpCellConfig) {
+    // in case of reestablishment, the spCellConfig had to be released
+    // temporarily. Reapply now before doing the reconfiguration.
+    UE->CellGroup->spCellConfig = UE->reconfigSpCellConfig;
+    // UE->reconfigSpCellConfig to be NULLed after receiving reconfiguration complete
+  }
+  NR_ServingCellConfigCommon_t *scc = mac->common_channels[0].ServingCellConfigCommon;
+  configure_UE_BWP(mac, scc, UE, false, NR_SearchSpace__searchSpaceType_PR_common, -1, -1);
+}
+
 static uint32_t pf_tbs[3][29]; // pre-computed, approximate TBS values for PF coefficient
 typedef struct UEsched_s {
   float coef;
@@ -843,6 +855,12 @@ static void pf_dl(module_id_t module_id,
     sched_pdsch->Qm = nr_get_Qm_dl(sched_pdsch->mcs, dl_bwp->mcsTableIdx);
     sched_pdsch->R = nr_get_code_rate_dl(sched_pdsch->mcs, dl_bwp->mcsTableIdx);
     sched_pdsch->pucch_allocation = alloc;
+    sched_pdsch->action = NULL;
+    int srb1 = 1;
+    if (iterator->UE->await_reconfig && sched_ctrl->rlc_status[srb1].bytes_in_buffer > 0) {
+      sched_pdsch->action = ack_reconfig;
+      iterator->UE->await_reconfig = false;
+    }
     uint32_t TBS = 0;
     uint16_t rbSize;
     // Fix me: currently, the RLC does not give us the total number of PDUs
