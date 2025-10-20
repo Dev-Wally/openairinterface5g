@@ -155,7 +155,7 @@ pipeline {
             }
             sh "python3 main.py --mode=FinalizeHtml --finalStatus=${buildStageStatus}"
           }
-        } 
+        }
       }
     }
     stage ("Log Collection") {
@@ -191,5 +191,5 @@ pipeline {
         }
       }
     }
-  }  
+  }
 }
