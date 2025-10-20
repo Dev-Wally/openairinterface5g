@@ -146,7 +146,7 @@ pipeline {
                                         --ranBranch=${sourceBranch} --ranCommitID=${commitID} \
                                         --ranAllowMerge=${is_MR} --ranTargetBranch=${targetBranch} \
                                         --eNBSourceCodePath=${params.eNB_SourceCodePath} --XMLTestFile=${xmlFile} \
-                                        --OCUserName=${OC_Username} --OCPassword=${OC_Password} --OCProjectName=${OC_ProjectName} 
+                                        --OCUserName=${OC_Username} --OCPassword=${OC_Password} --OCProjectName=${OC_ProjectName}
                       """
                     }
                   } catch (Exception e) {
@@ -158,7 +158,7 @@ pipeline {
               sh "python3 main.py --mode=FinalizeHtml --finalStatus=${buildStageStatus}"
             }
           }
-        } 
+        }
       }
     }
     stage ("Log Collection") {
@@ -194,5 +194,5 @@ pipeline {
         }
       }
     }
-  }  
+  }
 }
