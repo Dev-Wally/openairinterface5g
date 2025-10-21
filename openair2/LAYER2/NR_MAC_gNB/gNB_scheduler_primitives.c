@@ -3458,12 +3458,13 @@ void nr_measgap_scheduling(gNB_MAC_INST *nr_mac, frame_t frame, sub_frame_t slot
   }
 }
 
-void clean_bwp_structures(NR_SpCellConfig_t *spCellConfig)
+void clean_bwp_structures(NR_SpCellConfig_t *spCellConfig, bool reset_ids)
 {
   NR_ServingCellConfig_t *spCellConfigDedicated = spCellConfig->spCellConfigDedicated;
+  struct NR_ServingCellConfig__downlinkBWP_ToAddModList *add_dl = spCellConfigDedicated->downlinkBWP_ToAddModList;
+  struct NR_UplinkConfig__uplinkBWP_ToAddModList *add_ul = spCellConfigDedicated->uplinkConfig->uplinkBWP_ToAddModList;
   if (spCellConfigDedicated->downlinkBWP_ToReleaseList) {
     struct NR_ServingCellConfig__downlinkBWP_ToReleaseList *rel_dl = spCellConfigDedicated->downlinkBWP_ToReleaseList;
-    struct NR_ServingCellConfig__downlinkBWP_ToAddModList *add_dl = spCellConfigDedicated->downlinkBWP_ToAddModList;
     int num_rel = rel_dl->list.count;
     int num_add = add_dl->list.count;
     for (int i = 0; i < num_rel; i++) {
@@ -3481,9 +3482,16 @@ void clean_bwp_structures(NR_SpCellConfig_t *spCellConfig)
     if (add_dl->list.count == 0)
       free_and_zero(spCellConfigDedicated->downlinkBWP_ToAddModList);
   }
-  if (spCellConfigDedicated->uplinkConfig->uplinkBWP_ToReleaseList) {
-    struct NR_UplinkConfig__uplinkBWP_ToReleaseList *rel_ul = spCellConfigDedicated->uplinkConfig->uplinkBWP_ToReleaseList;
-    struct NR_UplinkConfig__uplinkBWP_ToAddModList *add_ul = spCellConfigDedicated->uplinkConfig->uplinkBWP_ToAddModList;
+  if (reset_ids) {
+    if (spCellConfigDedicated->firstActiveDownlinkBWP_Id && *spCellConfigDedicated->firstActiveDownlinkBWP_Id > 1)
+      *spCellConfigDedicated->firstActiveDownlinkBWP_Id = 1;
+    for (int j = 0; j < add_dl->list.count; j++)
+      add_dl->list.array[j]->bwp_Id = j + 1;
+  }
+
+  NR_UplinkConfig_t *ulConfig = spCellConfigDedicated->uplinkConfig;
+  if (ulConfig->uplinkBWP_ToReleaseList) {
+    struct NR_UplinkConfig__uplinkBWP_ToReleaseList *rel_ul = ulConfig->uplinkBWP_ToReleaseList;
     int num_rel = rel_ul->list.count;
     int num_add = add_ul->list.count;
     for (int i = 0; i < num_rel; i++) {
@@ -3497,9 +3505,15 @@ void clean_bwp_structures(NR_SpCellConfig_t *spCellConfig)
       asn_sequence_del(&rel_ul->list, i, 1);
     }
     if (rel_ul->list.count == 0)
-      free_and_zero(spCellConfigDedicated->uplinkConfig->uplinkBWP_ToReleaseList);
+      free_and_zero(ulConfig->uplinkBWP_ToReleaseList);
     if (add_ul->list.count == 0)
-      free_and_zero(spCellConfigDedicated->uplinkConfig->uplinkBWP_ToAddModList);
+      free_and_zero(ulConfig->uplinkBWP_ToAddModList);
+  }
+  if (reset_ids) {
+    if (ulConfig->firstActiveUplinkBWP_Id && *ulConfig->firstActiveUplinkBWP_Id > 1)
+      *ulConfig->firstActiveUplinkBWP_Id = 1;
+    for (int j = 0; j < add_ul->list.count; j++)
+      add_ul->list.array[j]->bwp_Id = j + 1;
   }
 }
 
@@ -3523,7 +3537,7 @@ void nr_mac_clean_cellgroup(NR_CellGroupConfig_t *cell_group)
   for (int i = 0; i < cell_group->rlc_BearerToAddModList->list.count; ++i)
     free_and_zero(cell_group->rlc_BearerToAddModList->list.array[i]->reestablishRLC);
   /* clean BWP structures */
-  clean_bwp_structures(spCellConfig);
+  clean_bwp_structures(spCellConfig, false);
 }
 
 int nr_mac_get_reconfig_delay_slots(NR_SubcarrierSpacing_t scs)
