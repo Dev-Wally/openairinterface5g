@@ -221,11 +221,10 @@ void oran_fh_if4p5_south_in(RU_t *ru, int *frame, int *slot)
   ru_info.prach_buf = ru->prach_rxsigF[0]; // index: [prach_oca][ant_id]
 
   RU_proc_t *proc = &ru->proc;
-  int f = *frame;
-  int sl = *slot;
+  int f, sl;
   LOG_D(HW, "Read rxdataF %p,%p\n", ru_info.rxdataF[0], ru_info.rxdataF[1]);
   start_meas(&ru->rx_fhaul);
-    struct xran_fh_config *fh_cfg = get_xran_fh_config(0);
+  struct xran_fh_config *fh_cfg = get_xran_fh_config(0);
   int ret = 0;
   if (fh_cfg->RunSlotPrbMapBySymbolEnable)
     ret = xran_fh_rx_read_slot_BySymbol(&ru_info, &f, &sl);
