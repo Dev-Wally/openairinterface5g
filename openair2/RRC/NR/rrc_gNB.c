@@ -529,6 +529,44 @@ void activate_srb(gNB_RRC_UE_t *UE, int srb_id)
   freeSRBlist(list);
 }
 
+/** @brief Fill common fields of F1AP UE Context Setup Request
+ * This helper function initializes common fields that are shared between
+ * different UE context setup scenarios (serving DU, target DU).
+ * @param ue UE context
+ * @param du DU container for measurement timing configuration
+ * @param gNB_DU_ue_id Optional gNB-DU UE ID to include in the request (NULL if not provided)
+ * @return F1AP UE Context Setup Request */
+static f1ap_ue_context_setup_req_t rrc_fill_f1_ue_context_setup(gNB_RRC_UE_t *ue,
+                                                                const nr_rrc_du_container_t *du,
+                                                                const uint32_t *gNB_DU_ue_id)
+{
+  f1ap_ue_context_setup_req_t req = {
+      .gNB_CU_ue_id = ue->rrc_ue_id,
+      .servCellIndex = 0,
+  };
+
+  /* UE Aggregate Maximum Bit Rate Uplink is C-ifDRBSetup: 1 Gbps */
+  req.gnb_du_ue_agg_mbr_ul = malloc_or_fail(sizeof(*req.gnb_du_ue_agg_mbr_ul));
+  *req.gnb_du_ue_agg_mbr_ul = 1000000000; /* bps */
+
+  /* Measurement timing configuration */
+  req.cu_to_du_rrc_info.meas_timing_config = get_meas_timing_config(du->mtc, ue->measConfig);
+
+  /* UE capabilities */
+  if (ue->ue_cap_buffer.len > 0) {
+    req.cu_to_du_rrc_info.ue_cap = malloc_or_fail(sizeof(byte_array_t));
+    *req.cu_to_du_rrc_info.ue_cap = copy_byte_array(ue->ue_cap_buffer);
+  }
+
+  /* gNB-DU UE ID */
+  if (gNB_DU_ue_id) {
+    req.gNB_DU_ue_id = malloc_or_fail(sizeof(*req.gNB_DU_ue_id));
+    *req.gNB_DU_ue_id = *gNB_DU_ue_id;
+  }
+
+  return req;
+}
+
 //-----------------------------------------------------------------------------
 static void rrc_gNB_generate_RRCSetup(instance_t instance,
                                       rnti_t rnti,
@@ -2804,7 +2842,7 @@ void rrc_gNB_process_e1_bearer_context_setup_resp(e1ap_bearer_setup_resp_t *resp
   }
 
   if (!UE->f1_ue_context_active)
-    rrc_gNB_generate_UeContextSetupRequest(rrc, ue_context_p, resp);
+    rrc_f1_ue_context_setup_from_e1_response(rrc, ue_context_p, resp);
   else
     rrc_gNB_generate_UeContextModificationRequest(rrc, ue_context_p, resp, 0, NULL);
 }
@@ -3386,25 +3424,153 @@ int rrc_gNB_generate_pcch_msg(sctp_assoc_t assoc_id, const NR_SIB1_t *sib1, uint
 
 /* F1AP UE Context Management Procedures */
 
-//-----------------------------------------------------------------------------
-void rrc_gNB_generate_UeContextSetupRequest(const gNB_RRC_INST *rrc,
-                                            rrc_gNB_ue_context_t *const ue_context_pP,
-                                            const e1ap_bearer_setup_resp_t *resp)
-//-----------------------------------------------------------------------------
+/** @brief Fill DRB to Be Setup List for F1 UE Context Setup Request
+ * Returns number of DRBs filled, 0 if none */
+static int rrc_fill_f1_drb_to_setup(const gNB_RRC_INST *rrc, const gNB_RRC_UE_t *ue, f1ap_drb_to_setup_t drbs[MAX_DRBS_PER_UE])
+{
+  int nb_drb = 0;
+
+  FOR_EACH_SEQ_ARR(drb_t *, rrc_drb, &ue->drbs) {
+    DevAssert(nb_drb < MAX_DRBS_PER_UE);
+    f1ap_drb_to_setup_t *drb = &drbs[nb_drb];
+    nr_pdcp_configuration_t *pdcp = &rrc_drb->pdcp_config;
+    nb_drb++;
+    /* fetch an existing PDU session for this DRB */
+    rrc_pdu_session_param_t *pdu = find_pduSession_from_drbId((gNB_RRC_UE_t *)ue, rrc_drb->drb_id);
+    AssertFatal(pdu != NULL, "no PDU session for DRB ID %d\n", rrc_drb->drb_id);
+
+    drb->id = rrc_drb->drb_id;
+
+    drb->qos_choice = F1AP_QOS_CHOICE_NR;
+    drb->nr.nssai = pdu->param.nssai;
+    drb->nr.flows_len = 1;
+    drb->nr.flows = calloc_or_fail(1, sizeof(*drb->nr.flows));
+
+    /* QoS flow associated with this DRB: use first QoS flow */
+    AssertFatal(seq_arr_size(&pdu->param.qos) == 1, "only 1 Qos flow supported\n");
+    nr_rrc_qos_t *qos_param = (nr_rrc_qos_t *)seq_arr_at(&pdu->param.qos, 0);
+    DevAssert(qos_param->qos.qfi > 0);
+    drb->nr.flows[0].qfi = qos_param->qos.qfi;
+    drb->nr.flows[0].param = get_qos_char_from_qos_flow_param(&qos_param->qos);
+    /* the DRB QoS parameters: reuse the ones from the first flow */
+    drb->nr.drb_qos = drb->nr.flows[0].param;
+
+    memcpy(&drb->up_ul_tnl[0].tl_address, &rrc_drb->cuup_tunnel_config.addr.buffer, sizeof(uint8_t) * 4);
+    drb->up_ul_tnl[0].teid = rrc_drb->cuup_tunnel_config.teid;
+    drb->up_ul_tnl_len = 1;
+
+    drb->rlc_mode = rrc->configuration.um_on_default_drb ? F1AP_RLC_MODE_UM_BIDIR : F1AP_RLC_MODE_AM;
+    DevAssert(pdcp->drb.sn_size == 18 || pdcp->drb.sn_size == 12);
+    drb->dl_pdcp_sn_len = malloc_or_fail(sizeof(*drb->dl_pdcp_sn_len));
+    *drb->dl_pdcp_sn_len = pdcp->drb.sn_size == 18 ? F1AP_PDCP_SN_18B : F1AP_PDCP_SN_12B;
+    drb->ul_pdcp_sn_len = malloc_or_fail(sizeof(*drb->ul_pdcp_sn_len));
+    *drb->ul_pdcp_sn_len = pdcp->drb.sn_size == 18 ? F1AP_PDCP_SN_18B : F1AP_PDCP_SN_12B;
+  }
+  return nb_drb;
+}
+
+/** @brief Prepare and send F1AP UE Context Setup Request for a target DU
+ * This function prepares and sends an F1AP UE Context Setup Request for
+ * a target DU in handover/mobility or reestablishment scenarios.
+ * It configures:
+ * - SRB1 and SRB2 for signaling
+ * - All existing DRBs from the UE context
+ * - Measurement configuration updated for the target DU's cell
+ * - PLMN and cell information from the target DU
+ * - UE aggregate maximum bit rate
+ * - Handover preparation information (if provided)
+ * @param rrc RRC instance
+ * @param ue UE context
+ * @param du Target DU container containing cell and setup information
+ * @param ho_prep_info Optional handover preparation information */
+void rrc_f1_ue_context_setup_for_target_du(const gNB_RRC_INST *rrc,
+                                           gNB_RRC_UE_t *ue,
+                                           const nr_rrc_du_container_t *du,
+                                           const byte_array_t *ho_prep_info)
+{
+  DevAssert(du != NULL);
+  DevAssert(du->assoc_id != 0);
+  /* Handle two scenarios:
+   * 1. Handover (ho_prep_info provided): Prepare and copy handover preparation information
+   *    for the target DU. The target DU will assign a new gNB-DU UE ID in the response.
+   * 2. Reestablishment on different DU (ho_prep_info NULL): The UE is accessing a different
+   *    DU than the original one. Use secondary_ue (the new DU's RNTI) as gNB-DU UE ID because
+   *    the UE context already exists in MAC layer from when RRCReestablishmentRequest was
+   *    received on the new DU. The MAC layer will find the existing UE context using this RNTI. */
+  byte_array_t *hpi = NULL;
+  uint32_t *du_ue_id = NULL;
+  if (ho_prep_info) {
+    /* Handover scenario: copy handover preparation information */
+    hpi = malloc_or_fail(sizeof(*hpi));
+    *hpi = copy_byte_array(*ho_prep_info);
+  } else {
+    /* Reestablishment scenario: use secondary_ue from existing UE context */
+    f1_ue_data_t ue_data = cu_get_f1_ue_data(ue->rrc_ue_id);
+    DevAssert(ue_data.secondary_ue != 0);
+    du_ue_id = &ue_data.secondary_ue;
+  }
+  LOG_I(NR_RRC, "Triggering UE Context Setup for UE %d on DU %d\n", ue->rrc_ue_id, du->assoc_id);
+  f1ap_drb_to_setup_t *drbs = calloc_or_fail(MAX_DRBS_PER_UE, sizeof(*drbs));
+  int nb_srb = 2;
+  f1ap_srb_to_setup_t *srbs = calloc_or_fail(nb_srb, sizeof(*srbs));
+
+  /* Fill DRBs */
+  int nb_drb = rrc_fill_f1_drb_to_setup(rrc, ue, drbs);
+
+  /* Prepare SRBs */
+  srbs[0].id = SRB1;
+  srbs[1].id = SRB2;
+
+  /* Update measurement config for target DU */
+  free_MeasConfig(ue->measConfig);
+  ue->measConfig = nr_rrc_get_measconfig(rrc, du->setup_req->cell[0].info.nr_cellid);
+  byte_array_t *meas_config = calloc_or_fail(1, sizeof(*meas_config));
+  meas_config->buf = calloc_or_fail(1, NR_RRC_BUF_SIZE);
+  meas_config->len = do_NR_MeasConfig(ue->measConfig, meas_config->buf, NR_RRC_BUF_SIZE);
+
+  /* Fill common fields */
+  f1ap_ue_context_setup_req_t req = rrc_fill_f1_ue_context_setup(ue, du, du_ue_id);
+
+  /* Fill target DU specific fields */
+  f1ap_served_cell_info_t *cell_info = &du->setup_req->cell[0].info;
+  req.plmn.mcc = cell_info->plmn.mcc;
+  req.plmn.mnc = cell_info->plmn.mnc;
+  req.plmn.mnc_digit_length = cell_info->plmn.mnc_digit_length;
+  req.nr_cellid = cell_info->nr_cellid;
+  req.srbs_len = 2;
+  req.srbs = srbs;
+  req.drbs_len = nb_drb;
+  req.drbs = drbs;
+  req.cu_to_du_rrc_info.meas_config = meas_config;
+  req.cu_to_du_rrc_info.ho_prep_info = hpi;
+
+  RETURN_IF_INVALID_ASSOC_ID(du->assoc_id);
+  rrc->mac_rrc.ue_context_setup_request(du->assoc_id, &req);
+  free_ue_context_setup_req(&req);
+}
+
+/** @brief Prepare and send F1AP UE Context Setup Request to serving DU after E1AP bearer setup
+ * This function is called when the CU-CP receives an E1AP Bearer Context Setup Response
+ * and the UE context is not yet active on the F1 interface. It prepares a complete F1AP
+ * UE Context Setup Request containing:
+ * - SRB configuration (SRB2)
+ * - DRB configuration derived from the E1AP bearer setup response
+ * - UE capabilities and measurement timing configuration
+ * - PLMN and cell information from the serving DU
+ * The request is sent to the serving DU.
+ * @param rrc RRC instance
+ * @param ue_context_pP UE context
+ * @param resp E1AP bearer setup response containing PDU session and DRB information */
+void rrc_f1_ue_context_setup_from_e1_response(const gNB_RRC_INST *rrc,
+                                              rrc_gNB_ue_context_t *const ue_context_pP,
+                                              const e1ap_bearer_setup_resp_t *resp)
 {
   gNB_RRC_UE_t *ue_p = &ue_context_pP->ue_context;
   AssertFatal(!ue_p->f1_ue_context_active, "logic error: ue context already active\n");
 
   AssertFatal(!NODE_IS_DU(rrc->node_type), "illegal node type DU!\n");
 
-  f1ap_cu_to_du_rrc_info_t cu2du = {0};
-  if (ue_p->ue_cap_buffer.len > 0) {
-    cu2du.ue_cap = malloc_or_fail(sizeof(byte_array_t));
-    *cu2du.ue_cap = copy_byte_array(ue_p->ue_cap_buffer);
-  }
-
   nr_rrc_du_container_t *du = get_du_for_ue((gNB_RRC_INST *)rrc, ue_p->rrc_ue_id);
-  cu2du.meas_timing_config = get_meas_timing_config(du->mtc, ue_p->measConfig);
 
   int nb_srb = 1;
   f1ap_srb_to_setup_t *srbs = calloc_or_fail(nb_srb, sizeof(*srbs));
@@ -3415,29 +3581,23 @@ void rrc_gNB_generate_UeContextSetupRequest(const gNB_RRC_INST *rrc,
   f1ap_drb_to_setup_t *drbs = calloc_or_fail(32, sizeof(*drbs)); // maximum DRB can be 32
   int n_drbs = fill_drb_to_be_setup_from_e1_resp(rrc, ue_p, resp->pduSession, resp->numPDUSessions, drbs);
 
-  /* gNB-DU UE Aggregate Maximum Bit Rate Uplink is C- ifDRBSetup */
-  uint64_t *agg_mbr = malloc_or_fail(sizeof(*agg_mbr));
-  *agg_mbr = 1000000000 /* bps */;
-
+  /* Get gNB DU UE ID */
   f1_ue_data_t ue_data = cu_get_f1_ue_data(ue_p->rrc_ue_id);
   RETURN_IF_INVALID_ASSOC_ID(ue_data.du_assoc_id);
-  uint32_t *du_ue_id = malloc_or_fail(sizeof(*du_ue_id));
-  *du_ue_id = ue_data.secondary_ue;
-  f1ap_ue_context_setup_req_t ue_context_setup_req = {
-      .gNB_CU_ue_id = ue_p->rrc_ue_id,
-      .gNB_DU_ue_id = du_ue_id,
-      .plmn.mcc = rrc->configuration.plmn[0].mcc,
-      .plmn.mnc = rrc->configuration.plmn[0].mnc,
-      .plmn.mnc_digit_length = rrc->configuration.plmn[0].mnc_digit_length,
-      .nr_cellid = rrc->nr_cellid,
-      .servCellIndex = 0, /* TODO: correct value? */
-      .srbs_len = nb_srb,
-      .srbs = srbs,
-      .drbs_len = n_drbs,
-      .drbs = drbs,
-      .cu_to_du_rrc_info = cu2du,
-      .gnb_du_ue_agg_mbr_ul = agg_mbr,
-  };
+  const uint32_t du_ue_id = ue_data.secondary_ue;
+
+  /* Fill common fields */
+  f1ap_ue_context_setup_req_t ue_context_setup_req = rrc_fill_f1_ue_context_setup(ue_p, du, &du_ue_id);
+
+  /* Fill PLMN, cell ID and bearers information for serving DU */
+  ue_context_setup_req.plmn.mcc = rrc->configuration.plmn[0].mcc;
+  ue_context_setup_req.plmn.mnc = rrc->configuration.plmn[0].mnc;
+  ue_context_setup_req.plmn.mnc_digit_length = rrc->configuration.plmn[0].mnc_digit_length;
+  ue_context_setup_req.nr_cellid = rrc->nr_cellid;
+  ue_context_setup_req.srbs_len = nb_srb;
+  ue_context_setup_req.srbs = srbs;
+  ue_context_setup_req.drbs_len = n_drbs;
+  ue_context_setup_req.drbs = drbs;
 
   rrc->mac_rrc.ue_context_setup_request(ue_data.du_assoc_id, &ue_context_setup_req);
   free_ue_context_setup_req(&ue_context_setup_req);
