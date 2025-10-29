@@ -3910,12 +3910,11 @@ void nr_mac_trigger_reconfiguration(const gNB_MAC_INST *nrmac, NR_UE_info_t *UE,
   NR_CellGroupConfig_t *cellGroup_for_UE = NULL;
   if (new_beam) {
       int ssb_index = nrmac->common_channels[0].ssb_index[UE->UE_beam_index];
-      cellGroup_for_UE = update_cellGroupConfig_for_BWP_switch(UE->CellGroup,
+      cellGroup_for_UE = update_cellGroupConfig_for_beam_switch(UE->CellGroup,
                                                                &nrmac->radio_config,
                                                                UE->capability,
                                                                nrmac->common_channels[0].ServingCellConfigCommon,
                                                                UE->uid,
-                                                               UE->current_DL_BWP.bwp_id,
                                                                UE->current_DL_BWP.bwp_id,
                                                                ssb_index);
   } else {                                                                   
