@@ -921,6 +921,29 @@ static void nr_rx_ra_sdu(const module_id_t mod_id,
   return;
 }
 
+static void write_pc(const int snrx10, const int phr, const int tpc, const int bytes)
+{
+  static FILE *f = NULL;
+  if (!f) {
+    f = fopen("snr.csv", "w");
+    AssertFatal(f, "could not open file: %d, %s\n", errno, strerror(errno));
+  }
+
+  struct timespec t;
+  int rc = clock_gettime(CLOCK_REALTIME, &t);
+  DevAssert(rc != -1);
+  struct tm utc_time;
+  struct tm *ret = gmtime_r(&t.tv_sec, &utc_time);
+  DevAssert(ret != NULL);
+
+  fprintf(f, "%02d:%02d:%02d.%06lu\t%d\t%d\t%d\t%d\n",
+          utc_time.tm_hour, utc_time.tm_min, utc_time.tm_sec, t.tv_nsec / 1000,
+          snrx10 / 10,
+          phr,
+          tpc,
+          bytes);
+}
+
 static void _nr_rx_sdu(const module_id_t gnb_mod_idP,
                        const int CC_idP,
                        const frame_t frameP,
@@ -980,6 +1003,11 @@ static void _nr_rx_sdu(const module_id_t gnb_mod_idP,
         UE_scheduling_control->ta_update = timing_advance;
       UE_scheduling_control->raw_rssi = rssi;
       UE_scheduling_control->pusch_snrx10 = ul_cqi * 5 - 640 - (txpower_calc * 10);
+      const NR_sched_pusch_t *sched_pusch = &UE_scheduling_control->ul_harq_processes[harq_pid].sched_pusch;
+      write_pc(UE_scheduling_control->pusch_snrx10,
+               UE_scheduling_control->ph,
+               sched_pusch->tpc_pusch,
+               sched_pusch->tb_size); // should be old TPC?
       if (UE_scheduling_control->tpc0 > 1)
         LOG_D(NR_MAC,
               "[UE %04x] %d.%d. PUSCH TPC %d and TA %d pusch_snrx10 %d rssi %d phrx_tx_power %d PHR (1PRB) %d mcs %d, nb_rb %d\n",
@@ -2600,6 +2628,7 @@ void post_process_ulsch(gNB_MAC_INST *nr_mac, post_process_pusch_t *pusch, NR_UE
                ss->searchSpaceType->present);
 
   // Reset TPC to 0 dB to not request new gain multiple times before computing new value for SNR
+  cur_harq->sched_pusch.tpc_pusch = sched_ctrl->tpc0;
   UE->UE_sched_ctrl.tpc0 = 1;
 
   fill_dci_pdu_rel15(&UE->sc_info,
