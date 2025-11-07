@@ -65,6 +65,15 @@ nr_rrc_qos_t *add_qos(seq_arr_t *qos, const pdusession_level_qos_parameter_t *in
     return NULL;
   }
 
+  // Validate 5QI value
+  if (!is_5qi_supported(in->fiveQI)) {
+    LOG_W(NR_RRC,
+          "QoS flow QFI=%d: 5QI %lu is not a standardized value (1-9, 65-90) or dynamic. Skipping QoS flow.\n",
+          in->qfi,
+          in->fiveQI);
+    return NULL;
+  }
+
   nr_rrc_qos_t item = {.qos = *in};
   seq_arr_push_back(qos, &item, sizeof(nr_rrc_qos_t));
 
@@ -72,9 +81,6 @@ nr_rrc_qos_t *add_qos(seq_arr_t *qos, const pdusession_level_qos_parameter_t *in
   nr_rrc_qos_t *added = find_qos(qos, in->qfi);
   DevAssert(added);
   LOG_I(NR_RRC, "Added QoS flow with qfi=%d, total number of QoS flows = %ld\n", in->qfi, seq_arr_size(qos));
-
-  // Only one QoS flow is supported
-  AssertFatal(seq_arr_size(qos) == 1, "only 1 Qos flow supported\n");
 
   return added;
 }
@@ -387,6 +393,24 @@ static qos_resource_type_t nr_rrc_get_5qi_resource_type(const uint8_t five_qi)
   }
   LOG_W(NR_RRC, "Unknown 5QI=%u not in classification table; defaulting to Non-GBR", five_qi);
   return QOS_RESOURCE_TYPE_NON_GBR; // default
+}
+
+/** @brief Check if 5QI value is a standardized value (table 5.7.4-1 in 3GPP TS 23.501)
+ * @param five_qi 5QI value to check
+ * @return true if 5QI is standardized value (1-9, 65-90), false otherwise */
+bool is_5qi_supported(uint8_t five_qi)
+{
+  // Standardized 5QI values (1-9, 65-90) are supported
+  if ((five_qi >= 1 && five_qi <= 9) || (five_qi >= 65 && five_qi <= 90))
+    return true;
+
+  // Check if it's in the classification map
+  for (size_t i = 0; i < sizeof(five_qi_class_map) / sizeof(five_qi_class_map[0]); ++i) {
+    if (five_qi_class_map[i].five_qi == five_qi)
+      return true;
+  }
+
+  return false;
 }
 
 // Design-specific DRB multiplexing limits per resource type
