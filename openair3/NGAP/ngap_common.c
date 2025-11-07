@@ -190,12 +190,41 @@ pdusession_level_qos_parameter_t fill_qos(uint8_t qfi, const NGAP_QosFlowLevelQo
   AssertFatal(qosChar != NULL, "QoS characteristics are NULL\n");
   if (qosChar->present == NGAP_QosCharacteristics_PR_nonDynamic5QI) {
     AssertFatal(qosChar->choice.nonDynamic5QI != NULL, "nonDynamic5QI is NULL\n");
+    const NGAP_NonDynamic5QIDescriptor_t *nonDyn = qosChar->choice.nonDynamic5QI;
     out.fiveQI_type = NON_DYNAMIC;
-    out.fiveQI = qosChar->choice.nonDynamic5QI->fiveQI;
+    /** For NonDynamic5QI, fiveQI is mandatory and indicates standardized or pre-configured 5QI
+     * (5G QoS characteristics are not signaled, they are derived from the 5QI value) */
+    out.fiveQI = nonDyn->fiveQI;
+    // Extract priorityLevelQos if present (optional for NonDynamic5QI)
+    if (nonDyn->priorityLevelQos != NULL) {
+      out.qos_priority = *nonDyn->priorityLevelQos;
+      DevAssert(out.qos_priority >= MIN_QOS_PRIORITY_LEVEL && out.qos_priority <= MAX_QOS_PRIORITY_LEVEL);
+    } else {
+      out.qos_priority = NO_QOS_PRIORITY_LEVEL;
+    }
   } else if (qosChar->present == NGAP_QosCharacteristics_PR_dynamic5QI) {
     AssertFatal(qosChar->choice.dynamic5QI != NULL, "dynamic5QI is NULL\n");
+    const NGAP_Dynamic5QIDescriptor_t *dyn = qosChar->choice.dynamic5QI;
     out.fiveQI_type = DYNAMIC;
-    out.fiveQI = *qosChar->choice.dynamic5QI->fiveQI;
+    /** Extract fiveQI if present (optional for Dynamic5QI)
+     * For Dynamic5QI, fiveQI is optional and indicates dynamically assigned 5QI
+     * (5G QoS characteristics are signaled as part of the QoS profile) */
+    if (dyn->fiveQI != NULL) {
+      out.fiveQI = *dyn->fiveQI;
+    } else {
+      // 5QI not provided - use sentinel value (5QI range is 0..255, so 0 is a valid value)
+      out.fiveQI = NO_FIVEQI;
+    }
+    // Extract priorityLevelQos (mandatory)
+    out.qos_priority = dyn->priorityLevelQos;
+    DevAssert(out.qos_priority >= MIN_QOS_PRIORITY_LEVEL && out.qos_priority <= MAX_QOS_PRIORITY_LEVEL);
+    /** Extract packetDelayBudget (mandatory)
+     * Note: Per 3GPP TS 38.413 §9.3.1.18, this IE is ignored if Extended Packet Delay Budget
+     * is present in iE_Extensions. Extended Packet Delay Budget parsing is not yet implemented. */
+    out.packet_delay_budget = dyn->packetDelayBudget;
+    // Extract packetErrorRate (mandatory)
+    out.per.scalar = dyn->packetErrorRate.pERScalar;
+    out.per.exponent = dyn->packetErrorRate.pERExponent;
   } else {
     AssertFatal(0, "Unsupported QoS Characteristics present value: %d\n", qosChar->present);
   }

@@ -68,7 +68,7 @@ nr_rrc_qos_t *add_qos(seq_arr_t *qos, const pdusession_level_qos_parameter_t *in
   // Validate 5QI value
   if (!is_5qi_supported(in->fiveQI)) {
     LOG_W(NR_RRC,
-          "QoS flow QFI=%d: 5QI %lu is not a standardized value (1-9, 65-90) or dynamic. Skipping QoS flow.\n",
+          "QoS flow QFI=%d: 5QI %u is not a standardized value (1-9, 65-90) or dynamic. Skipping QoS flow.\n",
           in->qfi,
           in->fiveQI);
     return NULL;
@@ -471,7 +471,7 @@ static void nr_rrc_count_qos_flows_by_type(const seq_arr_t *qos_flows,
           (*non_gbr_count)++;
           break;
         default:
-          LOG_W(NR_RRC, "Unknown resource type for 5QI %lu\n", qos->qos.fiveQI);
+          LOG_W(NR_RRC, "Unknown resource type for 5QI %u\n", qos->qos.fiveQI);
           break;
       }
     }
@@ -516,7 +516,7 @@ int nr_rrc_find_suitable_drb_for_qos(gNB_RRC_UE_t *UE,
 
     if (has_capacity && total_flows_on_drb < MAX_QOS_FLOWS_PER_DRB_TOTAL) {
       LOG_I(NR_RRC,
-            "Found suitable DRB %d for 5QI %lu (QFI %d) - current flows: GBR=%d, Non-GBR=%d\n",
+            "Found suitable DRB %d for 5QI %u (QFI %d) - current flows: GBR=%d, Non-GBR=%d\n",
             drb->drb_id,
             qos_params->fiveQI,
             qos_params->qfi,
@@ -561,7 +561,7 @@ void nr_rrc_add_bearers(gNB_RRC_INST *rrc, gNB_RRC_UE_t *UE, int n, pdusession_t
         }
         // Store the assigned DRB ID
         drb_id = rrc_drb->drb_id;
-        LOG_I(NR_RRC, "UE %d: created new DRB %d for QFI %d (5QI %lu)\n", UE->rrc_ue_id, drb_id, qos->qos.qfi, qos->qos.fiveQI);
+        LOG_I(NR_RRC, "UE %d: created new DRB %d for QFI %d (5QI %u)\n", UE->rrc_ue_id, drb_id, qos->qos.qfi, qos->qos.fiveQI);
       }
 
       // Assign the DRB ID to the QoS flow
@@ -573,7 +573,7 @@ void nr_rrc_add_bearers(gNB_RRC_INST *rrc, gNB_RRC_UE_t *UE, int n, pdusession_t
         sessions[i].sdap_config.default_drb = drb_id;
 
       LOG_I(NR_RRC,
-            "UE %d: assigned DRB %d to QFI %d (5QI %lu) in PDU session %d\n",
+            "UE %d: assigned DRB %d to QFI %d (5QI %u) in PDU session %d\n",
             UE->rrc_ue_id,
             drb_id,
             qos->qos.qfi,

@@ -401,6 +401,9 @@ static F1AP_QoSFlowLevelQoSParameters_t encode_qos_flow_param(const f1ap_qos_flo
   if (p->qos_type == NON_DYNAMIC) {
     f1ap.qoS_Characteristics.present = F1AP_QoS_Characteristics_PR_non_Dynamic_5QI;
     asn1cCalloc(f1ap.qoS_Characteristics.choice.non_Dynamic_5QI, nd);
+    // Data should already be validated in nr_rrc_get_f1_qos_flow_param()
+    // Minimal defensive check: 5QI should not be NO_FIVEQI (sentinel value)
+    DevAssert(p->nondyn.fiveQI != NO_FIVEQI);
     nd->fiveQI = p->nondyn.fiveQI;
   } else {
     DevAssert(p->qos_type == DYNAMIC);

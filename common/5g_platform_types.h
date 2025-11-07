@@ -53,6 +53,15 @@ typedef enum {
 
 typedef enum { NON_DYNAMIC, DYNAMIC } fiveQI_t;
 
+/* 5QI (5G QoS Identifier) - 3GPP TS 23.501 §5.7.2.1
+ * Range: 0..255
+ * - Standardized 5QI values: have one-to-one mapping to standardized 5G QoS characteristics (Table 5.7.4-1)
+ * - Pre-configured 5QI values: pre-configured in the AN
+ * - Dynamically assigned 5QI values: require signaling of QoS characteristics as part of QoS profile */
+#define MIN_FIVEQI 0
+#define MAX_FIVEQI 255
+#define NO_FIVEQI UINT16_MAX // Sentinel value to indicate 5QI not provided/not set
+
 /* ARP Priority Level - 3GPP TS 23.501 §5.7.2.2
  * The ARP priority level defines the relative importance of a QoS Flow.
  * Range: 1 to 15, with 1 as the highest priority.
@@ -97,13 +106,41 @@ typedef struct {
 typedef uint8_t qos_priority_level_t;
 #define MIN_QOS_PRIORITY_LEVEL 1 // highest priority
 #define MAX_QOS_PRIORITY_LEVEL 127 // lowest priority
+#define NO_QOS_PRIORITY_LEVEL 0 // sentinel value to indicate QoS priority not provided/not set
+
+/* Packet Delay Budget (PDB) - 3GPP TS 23.501 §5.7.3.4
+ * Upper bound for packet delay between UE and UPF N6 termination point (0..1023 ms).
+ * Used for scheduling and link layer configuration (e.g. HARQ target operating points).
+ * For Delay-critical GBR flows, packets delayed more than PDB are counted as lost. */
+#define MIN_PACKET_DELAY_BUDGET 0
+#define MAX_PACKET_DELAY_BUDGET 1023
+
+/* Packet Error Rate (PER) - 3GPP TS 23.501 §5.7.3.5
+ * Upper bound for rate of non-congestion related packet losses (0..9 for scalar/exponent).
+ * Used for link layer protocol configuration (e.g. RLC, HARQ).
+ * PER = Scalar * 10^(-Exponent) */
+#define MIN_PACKET_ERROR_RATE_SCALAR 0
+#define MAX_PACKET_ERROR_RATE_SCALAR 9
+#define MIN_PACKET_ERROR_RATE_EXPONENT 0
+#define MAX_PACKET_ERROR_RATE_EXPONENT 9
+
+typedef struct {
+  // Packet Error Rate Scalar (0..9)
+  uint8_t scalar;
+  // Packet Error Rate Exponent (0..9)
+  uint8_t exponent;
+} qos_per_t;
 
 typedef struct pdusession_level_qos_parameter_s {
   uint8_t qfi;
-  uint64_t fiveQI;
+  uint16_t fiveQI;
   qos_priority_level_t qos_priority;
   fiveQI_t fiveQI_type;
   qos_arp_t arp;
+  /* Dynamic5QI specific fields */
+  int packet_delay_budget; /* Packet Delay Budget (0..1023 ms) */
+  /* Packet Error Rate (0..9 for scalar/exponent) */
+  qos_per_t per;
 } pdusession_level_qos_parameter_t;
 
 #endif
