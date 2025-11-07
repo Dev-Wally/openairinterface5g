@@ -131,6 +131,28 @@ typedef struct {
   uint8_t exponent;
 } qos_per_t;
 
+/* Bit Rate - 3GPP TS 38.413
+ * Bit rates are in kbps (kilobits per second) per 3GPP TS 38.413. */
+typedef struct qos_bitrate_s {
+  // Guaranteed Flow Bit Rate (GFBR) (kbps)
+  uint64_t guaranteedFlowBitRate;
+  // Maximum Flow Bit Rate (MFBR) (kbps)
+  uint64_t maximumFlowBitRate;
+} qos_bitrate_t;
+
+/* GBR QoS Flow Information - 3GPP TS 23.501 §5.7.1.2, TS 38.413 §9.3.1.19
+ * Present only for GBR QoS flows (5QI < 5 for NonDynamic5QI, or Dynamic5QI with GBR).
+ * For GBR QoS Flow only, the QoS profile SHALL include for DL and UL:
+ * - Guaranteed Flow Bit Rate (GFBR)
+ * - Maximum Flow Bit Rate (MFBR)
+ * Bit rates are in kbps (kilobits per second) per 3GPP TS 38.413. */
+typedef struct gbr_qos_flow_information_s {
+  // Downlink bit rates (kbps)
+  qos_bitrate_t dl;
+  // Uplink bit rates (kbps)
+  qos_bitrate_t ul;
+} gbr_qos_flow_information_t;
+
 typedef struct pdusession_level_qos_parameter_s {
   uint8_t qfi;
   uint16_t fiveQI;
@@ -141,6 +163,8 @@ typedef struct pdusession_level_qos_parameter_s {
   int packet_delay_budget; /* Packet Delay Budget (0..1023 ms) */
   /* Packet Error Rate (0..9 for scalar/exponent) */
   qos_per_t per;
+  /* GBR QoS Flow Information (optional - only for GBR flows) */
+  gbr_qos_flow_information_t *gbr_qos_flow_information;
 } pdusession_level_qos_parameter_t;
 
 #endif
