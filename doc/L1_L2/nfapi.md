@@ -246,16 +246,9 @@ This output shows:
 41056.739654 [I] 3556767424: nr_pnf_p7_get_msgs: [P7:1] msgs ontime 489 thr DL 0.06 UL 0.01 msg late 0 (vtime)
 ```
 
-The first numbers are timestamps. `nr_pnf_p7_get_msgs` is the name of the
-functions that prints the output. `[P7:1]` refers to the fact that these are
-information on P7, of PHY ID 1. Finally, `msgs ontime 489` means that in the
-last window (since the last print), 489 messages arrived at the PNF in total.
-The combined throughput of `TX_data.requests` (DL traffic) was 0.06 Mbps; note
-that this includes SIB1 and other periodical data channels. In UL, 0.01 Mbps
-have been sent through `RX_data.indication`. `msg late 0` means that 0 packets
-have been late. _This number is an aggregate over the total runtime_, unlike
-the other messages. Finally, `(vtime)` is a reminder that the calculations are
-done over virtual time, i.e., frames/slots as executed by the 5G Systems. For
-instance, these numbers might be slightly higher or slower in RFsim than in
-wall-clock time, depending if the system advances faster or slower than
-wall-clock time.
+- The first numbers are timestamps. 
+- `nr_pnf_p7_get_msgs` is the name of the functions that prints the output. 
+- `[P7:1]` refers to the fact that these are information on P7, of PHY ID 1. Finally, `msgs ontime 489` means that in the last window (since the last print), 489 messages arrived at the PNF in total.
+- The combined throughput of `TX_data.requests` (DL traffic) was 0.06 Mbps; note that this includes SIB1 and other periodical data channels. 
+- In UL, 0.01 Mbps have been sent through `RX_data.indication`. `msg late 0` means that 0 packets have been late. _This number is an aggregate over the total runtime_, unlike the other messages. 
+- Finally, `(vtime)` is a reminder that the calculations are done over virtual time, i.e., frames/slots as executed by the 5G Systems. For instance, these numbers might be slightly higher or slower in RFsim than in wall-clock time, depending if the system advances faster or slower than wall-clock time.
