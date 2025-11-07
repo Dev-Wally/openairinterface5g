@@ -35,6 +35,7 @@ typedef struct f1_ue_data_t {
   uint32_t secondary_ue;
   sctp_assoc_t e1_assoc_id;
   sctp_assoc_t du_assoc_id; // only used at the CU
+  sctp_assoc_t old_du_assoc_id; // original DU assoc_id (used for re-establishment on different DU)
 } f1_ue_data_t;
 
 void cu_init_f1_ue_data(void);
