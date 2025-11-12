@@ -52,14 +52,6 @@ void free_gNB_dlsch(NR_gNB_DLSCH_t *dlsch, uint16_t N_RB, const NR_DL_FRAME_PARM
     a_segments = a_segments / 273 + 1;
   }
 
-  if (dlsch->b) {
-    free16(dlsch->b, a_segments * 1056);
-    dlsch->b = NULL;
-  }
-  if (dlsch->f) {
-    free16(dlsch->f, N_RB * NR_SYMBOLS_PER_SLOT * NR_NB_SC_PER_RB * 8 * NR_MAX_NB_LAYERS);
-    dlsch->f = NULL;
-  }
   for (int r = 0; r < a_segments; r++) {
     free(dlsch->c[r]);
     dlsch->c[r] = NULL;
@@ -78,12 +70,7 @@ NR_gNB_DLSCH_t new_gNB_dlsch(NR_DL_FRAME_PARMS *frame_parms, uint16_t N_RB)
   }
 
   LOG_D(PHY, "Allocating %d segments (MAX %d, N_PRB %d)\n", a_segments, MAX_NUM_NR_DLSCH_SEGMENTS_PER_LAYER, N_RB);
-  uint32_t dlsch_bytes = a_segments * 1056; // allocated bytes per segment
   NR_gNB_DLSCH_t dlsch = {0};
-
-  dlsch.b = malloc16(dlsch_bytes);
-  AssertFatal(dlsch.b, "cannot allocate memory for dlsch.b\n");
-  bzero(dlsch.b, dlsch_bytes);
 
   dlsch.c = (uint8_t **)malloc16(a_segments * sizeof(uint8_t *));
   for (int r = 0; r < a_segments; r++) {
@@ -95,10 +82,6 @@ NR_gNB_DLSCH_t new_gNB_dlsch(NR_DL_FRAME_PARMS *frame_parms, uint16_t N_RB)
     AssertFatal(dlsch.c[r], "cannot allocate dlsch.c[%d]\n", r);
     bzero(dlsch.c[r], 8448);
   }
-
-  dlsch.f = malloc16(N_RB * NR_SYMBOLS_PER_SLOT * NR_NB_SC_PER_RB * 8 * NR_MAX_NB_LAYERS);
-  AssertFatal(dlsch.f, "cannot allocate dlsch->f\n");
-  bzero(dlsch.f, N_RB * NR_SYMBOLS_PER_SLOT * NR_NB_SC_PER_RB * 8 * NR_MAX_NB_LAYERS);
 
   return (dlsch);
 }
@@ -161,6 +144,7 @@ int nr_dlsch_encoding(PHY_VARS_gNB *gNB,
 
     int max_bytes = MAX_NUM_NR_DLSCH_SEGMENTS_PER_LAYER * rel15->nrOfLayers * 1056;
     int B;
+    uint8_t input[A / 8 + 4];
     if (A > NR_MAX_PDSCH_TBS) {
       // Add 24-bit crc (polynomial A) to payload
       crc = crc24a(a, A) >> 8;
@@ -171,7 +155,7 @@ int nr_dlsch_encoding(PHY_VARS_gNB *gNB,
       // printf("a0 %d a1 %d a2 %d\n", a[A>>3], a[1+(A>>3)], a[2+(A>>3)]);
       B = A + 24;
       AssertFatal((A / 8) + 4 <= max_bytes, "A %d is too big (A/8+4 = %d > %d)\n", A, (A / 8) + 4, max_bytes);
-      memcpy(dlsch->b, a, (A / 8) + 4); // why is this +4 if the CRC is only 3 bytes?
+      memcpy(input, a, (A / 8) + 4); // why is this +4 if the CRC is only 3 bytes?
     } else {
       // Add 16-bit crc (polynomial A) to payload
       crc = crc16(a, A) >> 16;
@@ -181,7 +165,7 @@ int nr_dlsch_encoding(PHY_VARS_gNB *gNB,
       // printf("a0 %d a1 %d \n", a[A>>3], a[1+(A>>3)]);
       B = A + 16;
       AssertFatal((A / 8) + 3 <= max_bytes, "A %d is too big (A/8+3 = %d > %d)\n", A, (A / 8) + 3, max_bytes);
-      memcpy(dlsch->b, a, (A / 8) + 3); // using 3 bytes to mimic the case of 24 bit crc
+      memcpy(input, a, (A / 8) + 3); // using 3 bytes to mimic the case of 24 bit crc
     }
 
     nrLDPC_TB_encoding_parameters_t *TB_parameters = &TBs[i];
@@ -191,7 +175,7 @@ int nr_dlsch_encoding(PHY_VARS_gNB *gNB,
     TB_parameters->BG = rel15->maintenance_parms_v3.ldpcBaseGraph;
     TB_parameters->A = A;
     start_meas(dlsch_segmentation_stats);
-    TB_parameters->Kb = nr_segmentation(dlsch->b,
+    TB_parameters->Kb = nr_segmentation(input,
                                         dlsch->c,
                                         B,
                                         &TB_parameters->C,
