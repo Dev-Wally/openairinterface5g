@@ -101,8 +101,12 @@ typedef struct {
   const nfapi_nr_dl_tti_pdsch_pdu *pdsch_pdu;
   /// pointer to pdu from MAC interface (this is "a" in 36.212)
   uint8_t *pdu;
+  /// Pointer to the payload
+  uint8_t *b;
   /// Pointers to transport block segments
   uint8_t **c;
+  /// Interleaver outputs
+  uint8_t *f;
   /// REs unavailable for DLSCH (overlapping with PTRS, CSIRS etc.)
   uint32_t unav_res;
 } NR_gNB_DLSCH_t;
