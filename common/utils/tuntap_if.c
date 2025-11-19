@@ -281,16 +281,27 @@ void setup_ue_ipv4_route(const char* ifname, int instance_id, const char *ipv4)
   background_system(command_line);
 }
 
+static int generate_ifname(char *ifname, const char *prefix, int num, const char *suffix)
+{
+  return snprintf(ifname, IFNAMSIZ, "%s%d%s", prefix, num, suffix);
+}
+
 int tun_generate_ifname(char *ifname, const char *ifprefix, int instance_id)
 {
-  return snprintf(ifname, IFNAMSIZ, "%s%d", ifprefix, instance_id + 1);
+  return generate_ifname(ifname, ifprefix, instance_id + 1, "");
+}
+
+static int generate_ue_ifname(char *ifname, const char *prefix, int instance_id, int pdu_session_id)
+{
+  char pdu_session_string[10] = {0};
+  if (pdu_session_id != -1)
+    snprintf(pdu_session_string, sizeof(pdu_session_string), "p%d", pdu_session_id);
+  return generate_ifname(ifname, prefix, instance_id + 1, pdu_session_string);
 }
 
 int tun_generate_ue_ifname(char *ifname, int instance_id, int pdu_session_id)
 {
-  char pdu_session_string[10];
-  snprintf(pdu_session_string, sizeof(pdu_session_string), "p%d", pdu_session_id);
-  return snprintf(ifname, IFNAMSIZ, "%s%d%s", "oaitun_ue", instance_id + 1, pdu_session_id == -1 ? "" : pdu_session_string);
+  return generate_ue_ifname(ifname, "oaitun_ue", instance_id, pdu_session_id);
 }
 
 void tuntap_destroy(const char *dev)
