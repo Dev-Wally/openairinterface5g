@@ -2,6 +2,7 @@ add_library(ds OBJECT
             byte_array.c
             byte_array_producer.c
             seq_arr.c
+            shared_pointer.c
 )
 
 target_include_directories(ds PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
