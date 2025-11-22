@@ -400,8 +400,15 @@ static void nr_rx_pdcch_symbol(PHY_VARS_NR_UE *ue,
   if (fp->nb_antennas_rx > 1) {
     nr_pdcch_detection_mrc(fp->nb_antennas_rx, rx_comp_sz, rxdataF_comp);
   }
-  UEscopeCopy(ue, pdcchRxdataF_comp, rxdataF_comp[0], sizeof(c16_t), 1, llr_size_symbol, 0);
+  int avg_util = 0;
+  for (int i = 0; i < llr_size_symbol; i++)
+    avg_util += squaredMod(rxdataF_comp[0][i]);
+  // LOG_E(PHY,"avg: %d\n", avg_util);
   nr_pdcch_llr(llr_size_symbol, rxdataF_comp[0], llr);
+  if (avg_util > 100000) {
+    UEscopeCopy(ue, pdcchRxdataF_comp, rxdataF_comp[0], sizeof(c16_t), 1, llr_size_symbol, 0);
+    UEscopeCopy(ue, pdcchLlr, llr, sizeof(c16_t), 1, llr_size_symbol, 0);
+  }
 }
 
 bool is_start_symbol_in_ss(const fapi_nr_dl_config_dci_dl_pdu_rel15_t *ss, const int symbol)
@@ -651,7 +658,7 @@ static void nr_dci_decoding_procedure(PHY_VARS_NR_UE *ue,
         dci_ind->number_of_dcis++;
         break;    // If DCI is found, no need to check for remaining DCI lengths
       } else {
-        LOG_W(NR_PHY_DCI,
+        LOG_D(NR_PHY_DCI,
               "(%i.%i) Decoded crc %x does not match rnti %x for DCI format %d\n",
               proc->frame_rx,
               proc->nr_slot_rx,
