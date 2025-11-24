@@ -13,7 +13,7 @@ data storage. */
 #include <stdlib.h>
 #include <linux/version.h>
 #if defined RHEL_RELEASE_CODE
-#include <cblas/cblas.h>
+#include <cblas.h>
 #else
 #include <cblas.h>
 #endif
