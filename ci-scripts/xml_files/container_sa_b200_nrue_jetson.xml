@@ -189,7 +189,7 @@
     <desc>Configure 100 MHz bandwidth on WNC RU</desc>
     <node>gracehopper1-oai</node>
     <script>scripts/set-wnc-bandwidth.sh</script>
-    <args>100</args>
+    <args>100 reboot</args>
   </testCase>
 
   <testCase id="000018">
