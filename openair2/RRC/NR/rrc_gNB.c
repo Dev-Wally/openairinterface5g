@@ -2918,8 +2918,14 @@ void rrc_gNB_process_e1_bearer_context_setup_resp(e1ap_bearer_setup_resp_t *resp
         LOG_E(RRC, "E1: DRB %ld not found for PDU session %ld\n", drb_config->id, e1_pdu->id);
         continue;
       }
-      UP_TL_information_t *tl_info = &drb_config->UpParamList[0].tl_info;
-      drb->cuup_tunnel_config = f1u_gtp_update(tl_info->teId, tl_info->tlAddress);
+      LOG_I(RRC, "rrc_gNB_process_e1_bearer_context_setup_resp: DRB %d, numUpParam=%d\n", drb->drb_id, drb_config->numUpParam);
+      if (drb_config->numUpParam > 0) {
+        UP_TL_information_t *tl_info = &drb_config->UpParamList[0].tl_info;
+        drb->cuup_tunnel_config = f1u_gtp_update(tl_info->teId, tl_info->tlAddress);
+        LOG_I(RRC, "rrc_gNB_process_e1_bearer_context_setup_resp: DRB %ld - saved tunnel info (TEID=0x%x, addr=%x)\n", drb_config->id, tl_info->teId, tl_info->tlAddress);
+      } else {
+        LOG_W(RRC, "rrc_gNB_process_e1_bearer_context_setup_resp: DRB %ld - WARNING: numUpParam=0 (monolithic mode or F1-U not initialized)\n", drb_config->id);
+      }
     }
   }
 
