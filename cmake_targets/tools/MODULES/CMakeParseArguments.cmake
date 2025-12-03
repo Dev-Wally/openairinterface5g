@@ -2,6 +2,7 @@
 #
 # Used for compatibility with older versions of cmake.
 
+if(CMAKE_VERSION VERSION_LESS "2.8.3")
 function(cmake_parse_arguments prefix options one_value_keywords multi_value_keywords)
     set(all_keywords ${options} ${one_value_keywords} ${multi_value_keywords})
     # Clear variables before parsing.
@@ -64,3 +65,4 @@ function(cmake_parse_arguments prefix options one_value_keywords multi_value_key
         set(${prefix}_${keyword}  ${cpa_${keyword}} PARENT_SCOPE)
     endforeach(keyword ${all_keywords})
 endfunction(cmake_parse_arguments prefix options one_value_keywords multi_value_keywords)
+endif()
