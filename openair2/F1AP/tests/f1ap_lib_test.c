@@ -1807,6 +1807,310 @@ static void test_f1ap_positioning_deactivation()
   printf("%s() successful\n", __func__);
 }
 
+static void test_f1ap_positioning_information_update()
+{
+  f1ap_positioning_information_update_t orig = {
+      .gNB_CU_ue_id = 12,
+      .gNB_DU_ue_id = 19,
+  };
+
+  // SRS configuration
+  orig.srs_configuration = calloc_or_fail(1, sizeof(*orig.srs_configuration));
+  uint32_t srs_carrier_list_len = 2;
+  orig.srs_configuration->srs_carrier_list.srs_carrier_list_length = srs_carrier_list_len;
+  orig.srs_configuration->srs_carrier_list.srs_carrier_list_item =
+      calloc_or_fail(srs_carrier_list_len, sizeof(*orig.srs_configuration->srs_carrier_list.srs_carrier_list_item));
+  for (int i = 0; i < srs_carrier_list_len; i++) {
+    f1ap_srs_carrier_list_item_t *srs_carrier_list_item = &orig.srs_configuration->srs_carrier_list.srs_carrier_list_item[i];
+    // pointA
+    srs_carrier_list_item->pointA = 87641 + i;
+
+    // Uplink Channel BW-PerSCS-List
+    f1ap_uplink_channel_bw_per_scs_list_t *uplink_channel_bw_per_scs_list = &srs_carrier_list_item->uplink_channel_bw_per_scs_list;
+
+    uint32_t scs_specific_carrier_list_length = 3;
+    uplink_channel_bw_per_scs_list->scs_specific_carrier_list_length = scs_specific_carrier_list_length;
+    uplink_channel_bw_per_scs_list->scs_specific_carrier =
+        calloc_or_fail(scs_specific_carrier_list_length, sizeof(*uplink_channel_bw_per_scs_list->scs_specific_carrier));
+    for (int j = 0; j < scs_specific_carrier_list_length; j++) {
+      f1ap_scs_specific_carrier_t *scs_specific_carrier = &uplink_channel_bw_per_scs_list->scs_specific_carrier[j];
+      // offset to carrier
+      scs_specific_carrier->offsetToCarrier = 100 + i + j;
+      // subcarrier spacing
+      scs_specific_carrier->subcarrierSpacing = F1AP_SUBCARRIER_SPACING_30KHZ;
+      // carrier bandwidth
+      scs_specific_carrier->carrierBandwidth = 106 + i + j;
+    }
+
+    // Active UL BWP
+    f1ap_active_ul_bwp_t *active_ul_bwp = &srs_carrier_list_item->active_ul_bwp;
+
+    // location and bandwidth
+    active_ul_bwp->locationAndBandwidth = 2775 + i;
+    // subcarrier spacing
+    active_ul_bwp->subcarrierSpacing = F1AP_SUBCARRIER_SPACING_30KHZ;
+    // cyclic prefix
+    active_ul_bwp->cyclicPrefix = F1AP_CP_TYPE_NORMAL;
+    // Tx Direct Current Location
+    active_ul_bwp->txDirectCurrentLocation = 10 + i;
+
+    // SRS Config
+    f1ap_srs_config_t *sRSConfig = &active_ul_bwp->sRSConfig;
+
+    // sRSResource_List
+    sRSConfig->sRSResource_List = calloc_or_fail(1, sizeof(*sRSConfig->sRSResource_List));
+    f1ap_srs_resource_list_t *srs_resource_list = sRSConfig->sRSResource_List;
+    uint32_t srs_resource_list_length = 3;
+    srs_resource_list->srs_resource_list_length = srs_resource_list_length;
+    srs_resource_list->srs_resource = calloc_or_fail(srs_resource_list_length, sizeof(*srs_resource_list->srs_resource));
+
+    // SRS resource config 1 : periodic
+    f1ap_srs_resource_t *srs_resource = &srs_resource_list->srs_resource[0];
+    srs_resource->sRSResourceID = 22;
+    srs_resource->nrofSRS_Ports = F1AP_SRS_NUMBER_OF_PORTS_N2;
+    srs_resource->transmissionComb.present = F1AP_TRANSMISSION_COMB_PR_N2;
+    srs_resource->transmissionComb.choice.n2.combOffset_n2 = 1;
+    srs_resource->transmissionComb.choice.n2.cyclicShift_n2 = 3;
+    srs_resource->startPosition = 8;
+    srs_resource->nrofSymbols = F1AP_SRS_NUMBER_OF_SYMBOLS_N4;
+    srs_resource->repetitionFactor = F1AP_SRS_REPETITION_FACTOR_RF2;
+    srs_resource->freqDomainPosition = 32;
+    srs_resource->freqDomainShift = 108;
+    srs_resource->c_SRS = 31;
+    srs_resource->b_SRS = 1;
+    srs_resource->b_hop = 3;
+    srs_resource->groupOrSequenceHopping = F1AP_GROUPORSEQUENCEHOPPING_GROUPHOPPING;
+    srs_resource->resourceType.present = F1AP_RESOURCE_TYPE_PR_PERIODIC;
+
+    f1ap_resource_type_periodic_t *periodic = &srs_resource->resourceType.choice.periodic;
+    periodic->periodicity = F1AP_SRS_RESOURCE_TYPE_PERIODICITY_SLOT16;
+    periodic->offset = 1000;
+    srs_resource->sequenceId = 18;
+
+    // SRS resource config 2 : semi-persistent
+    srs_resource = &srs_resource_list->srs_resource[1];
+    srs_resource->sRSResourceID = 24;
+    srs_resource->nrofSRS_Ports = F1AP_SRS_NUMBER_OF_PORTS_N4;
+    srs_resource->transmissionComb.present = F1AP_TRANSMISSION_COMB_PR_N4;
+    srs_resource->transmissionComb.choice.n2.combOffset_n2 = 3;
+    srs_resource->transmissionComb.choice.n2.cyclicShift_n2 = 5;
+    srs_resource->startPosition = 8;
+    srs_resource->nrofSymbols = F1AP_SRS_NUMBER_OF_SYMBOLS_N2;
+    srs_resource->repetitionFactor = F1AP_SRS_REPETITION_FACTOR_RF2;
+    srs_resource->freqDomainPosition = 32;
+    srs_resource->freqDomainShift = 108;
+    srs_resource->c_SRS = 31;
+    srs_resource->b_SRS = 1;
+    srs_resource->b_hop = 3;
+    srs_resource->groupOrSequenceHopping = F1AP_GROUPORSEQUENCEHOPPING_GROUPHOPPING;
+    srs_resource->resourceType.present = F1AP_RESOURCE_TYPE_PR_SEMI_PERSISTENT;
+
+    srs_resource->resourceType.present = F1AP_RESOURCE_TYPE_PR_SEMI_PERSISTENT;
+    f1ap_resource_type_semi_persistent_t *semi_persistent = &srs_resource->resourceType.choice.semi_persistent;
+    semi_persistent->periodicity = F1AP_SRS_RESOURCE_TYPE_PERIODICITY_SLOT40;
+    semi_persistent->offset = 1000;
+    srs_resource->sequenceId = 12;
+
+    // SRS resource config 2 : aperiodic
+    srs_resource = &srs_resource_list->srs_resource[2];
+    srs_resource->sRSResourceID = 26;
+    srs_resource->nrofSRS_Ports = F1AP_SRS_NUMBER_OF_PORTS_N2;
+    srs_resource->transmissionComb.present = F1AP_TRANSMISSION_COMB_PR_N2;
+    srs_resource->transmissionComb.choice.n2.combOffset_n2 = 1;
+    srs_resource->transmissionComb.choice.n2.cyclicShift_n2 = 3;
+    srs_resource->startPosition = 8;
+    srs_resource->nrofSymbols = F1AP_SRS_NUMBER_OF_SYMBOLS_N4;
+    srs_resource->repetitionFactor = F1AP_SRS_REPETITION_FACTOR_RF2;
+    srs_resource->freqDomainPosition = 32;
+    srs_resource->freqDomainShift = 108;
+    srs_resource->c_SRS = 31;
+    srs_resource->b_SRS = 1;
+    srs_resource->b_hop = 3;
+    srs_resource->groupOrSequenceHopping = F1AP_GROUPORSEQUENCEHOPPING_SEQUENCEHOPPING;
+    srs_resource->resourceType.present = F1AP_RESOURCE_TYPE_PR_APERIODIC;
+    // set aperiodicResourceType = 0 to enable
+    srs_resource->resourceType.choice.aperiodic.aperiodicResourceType = 0;
+    srs_resource->sequenceId = 10;
+
+    // optional: posSRSResource_List
+    sRSConfig->posSRSResource_List = calloc_or_fail(1, sizeof(*sRSConfig->posSRSResource_List));
+    f1ap_pos_srs_resource_list_t *pos_srs_resource_list = sRSConfig->posSRSResource_List;
+    uint32_t pos_srs_resource_list_length = 3;
+    pos_srs_resource_list->pos_srs_resource_list_length = pos_srs_resource_list_length;
+    pos_srs_resource_list->pos_srs_resource_item =
+        calloc_or_fail(pos_srs_resource_list_length, sizeof(*pos_srs_resource_list->pos_srs_resource_item));
+
+    // periodic
+    f1ap_pos_srs_resource_item_t *pos_srs_resource = &pos_srs_resource_list->pos_srs_resource_item[0];
+    pos_srs_resource->srs_PosResourceId = 12;
+    pos_srs_resource->transmissionCombPos.present = F1AP_TRANSMISSION_COMB_POS_PR_N2;
+    pos_srs_resource->transmissionCombPos.choice.n2.combOffset_n2 = 1;
+    pos_srs_resource->transmissionCombPos.choice.n2.cyclicShift_n2 = 4;
+    pos_srs_resource->startPosition = 9;
+    pos_srs_resource->nrofSymbols = F1AP_SRS_RESOURCE_ITEM_NUMBER_OF_SYMBOLS_N8;
+    pos_srs_resource->freqDomainShift = 100;
+    pos_srs_resource->c_SRS = 20;
+    pos_srs_resource->groupOrSequenceHopping = F1AP_GROUPORSEQUENCEHOPPING_GROUPHOPPING;
+    pos_srs_resource->resourceTypePos.present = F1AP_RESOURCE_TYPE_POS_PR_PERIODIC;
+    pos_srs_resource->resourceTypePos.choice.periodic.periodicity = F1AP_SRS_RESOURCE_TYPE_POS_PERIODICITY_SLOT5;
+    pos_srs_resource->resourceTypePos.choice.periodic.offset = 10;
+    pos_srs_resource->sequenceId = 1;
+
+    // semi-persistent
+    pos_srs_resource = &pos_srs_resource_list->pos_srs_resource_item[1];
+    pos_srs_resource->srs_PosResourceId = 13;
+    pos_srs_resource->transmissionCombPos.present = F1AP_TRANSMISSION_COMB_POS_PR_N4;
+    pos_srs_resource->transmissionCombPos.choice.n4.combOffset_n4 = 3;
+    pos_srs_resource->transmissionCombPos.choice.n4.cyclicShift_n4 = 5;
+    pos_srs_resource->startPosition = 12;
+    pos_srs_resource->nrofSymbols = F1AP_SRS_RESOURCE_ITEM_NUMBER_OF_SYMBOLS_N12;
+    pos_srs_resource->freqDomainShift = 100;
+    pos_srs_resource->c_SRS = 20;
+    pos_srs_resource->groupOrSequenceHopping = F1AP_GROUPORSEQUENCEHOPPING_GROUPHOPPING;
+    pos_srs_resource->resourceTypePos.present = F1AP_RESOURCE_TYPE_POS_PR_SEMI_PERSISTENT;
+    pos_srs_resource->resourceTypePos.choice.semi_persistent.periodicity = F1AP_SRS_RESOURCE_TYPE_POS_PERIODICITY_SLOT32;
+    pos_srs_resource->resourceTypePos.choice.semi_persistent.offset = 5;
+    pos_srs_resource->sequenceId = 2;
+
+    // aperiodic
+    pos_srs_resource = &pos_srs_resource_list->pos_srs_resource_item[2];
+    pos_srs_resource->srs_PosResourceId = 14;
+    pos_srs_resource->transmissionCombPos.present = F1AP_TRANSMISSION_COMB_POS_PR_N8;
+    pos_srs_resource->transmissionCombPos.choice.n8.combOffset_n8 = 5;
+    pos_srs_resource->transmissionCombPos.choice.n8.cyclicShift_n8 = 2;
+    pos_srs_resource->startPosition = 9;
+    pos_srs_resource->nrofSymbols = F1AP_SRS_RESOURCE_ITEM_NUMBER_OF_SYMBOLS_N4;
+    pos_srs_resource->freqDomainShift = 100;
+    pos_srs_resource->c_SRS = 20;
+    pos_srs_resource->groupOrSequenceHopping = F1AP_GROUPORSEQUENCEHOPPING_SEQUENCEHOPPING;
+    pos_srs_resource->resourceTypePos.present = F1AP_RESOURCE_TYPE_POS_PR_APERIODIC;
+    pos_srs_resource->resourceTypePos.choice.periodic.periodicity = F1AP_SRS_RESOURCE_TYPE_POS_PERIODICITY_SLOT5;
+    pos_srs_resource->resourceTypePos.choice.aperiodic.slotOffset = 31;
+    pos_srs_resource->sequenceId = 3;
+
+    // optional: sRSResourceSet_List
+    sRSConfig->sRSResourceSet_List = calloc_or_fail(1, sizeof(*sRSConfig->sRSResourceSet_List));
+    f1ap_srs_resource_set_list_t *srs_resource_set_list = sRSConfig->sRSResourceSet_List;
+    uint32_t srs_resource_set_list_length = 3;
+    srs_resource_set_list->srs_resource_set_list_length = srs_resource_set_list_length;
+    srs_resource_set_list->srs_resource_set =
+        calloc_or_fail(srs_resource_set_list_length, sizeof(*srs_resource_set_list->srs_resource_set));
+
+    // periodic
+    f1ap_srs_resource_set_t *srs_resource_set = &srs_resource_set_list->srs_resource_set[0];
+    srs_resource_set->sRSResourceSetID = 0;
+    uint8_t srs_resource_id_list_length = 5;
+    srs_resource_set->sRSResourceID_List.srs_resource_id_list_length = srs_resource_id_list_length;
+    srs_resource_set->sRSResourceID_List.srs_resource_id =
+        calloc_or_fail(srs_resource_id_list_length, sizeof(*srs_resource_set->sRSResourceID_List.srs_resource_id));
+    for (int k = 0; k < srs_resource_id_list_length; k++) {
+      srs_resource_set->sRSResourceID_List.srs_resource_id[k] = k;
+    }
+    srs_resource_set->resourceSetType.present = F1AP_RESOURCE_SET_TYPE_PR_PERIODIC;
+    // set periodicSet = 0 to enable
+    srs_resource_set->resourceSetType.choice.periodic.periodicSet = 0;
+
+    // semi-persistent
+    srs_resource_set = &srs_resource_set_list->srs_resource_set[1];
+    srs_resource_set->sRSResourceSetID = 1;
+    srs_resource_id_list_length = 5;
+    srs_resource_set->sRSResourceID_List.srs_resource_id_list_length = srs_resource_id_list_length;
+    srs_resource_set->sRSResourceID_List.srs_resource_id =
+        calloc_or_fail(srs_resource_id_list_length, sizeof(*srs_resource_set->sRSResourceID_List.srs_resource_id));
+    for (int k = 0; k < srs_resource_id_list_length; k++) {
+      srs_resource_set->sRSResourceID_List.srs_resource_id[k] = k;
+    }
+    srs_resource_set->resourceSetType.present = F1AP_RESOURCE_SET_TYPE_PR_SEMI_PERSISTENT;
+    // set semi_persistentSet = 0 to enable
+    srs_resource_set->resourceSetType.choice.semi_persistent.semi_persistentSet = 0;
+
+    // aperiodic
+    srs_resource_set = &srs_resource_set_list->srs_resource_set[2];
+    srs_resource_set->sRSResourceSetID = 2;
+    srs_resource_id_list_length = 5;
+    srs_resource_set->sRSResourceID_List.srs_resource_id_list_length = srs_resource_id_list_length;
+    srs_resource_set->sRSResourceID_List.srs_resource_id =
+        calloc_or_fail(srs_resource_id_list_length, sizeof(*srs_resource_set->sRSResourceID_List.srs_resource_id));
+    for (int k = 0; k < srs_resource_id_list_length; k++) {
+      srs_resource_set->sRSResourceID_List.srs_resource_id[k] = k;
+    }
+
+    srs_resource_set->resourceSetType.present = F1AP_RESOURCE_SET_TYPE_PR_APERIODIC;
+    srs_resource_set->resourceSetType.choice.aperiodic.sRSResourceTrigger = 2;
+    srs_resource_set->resourceSetType.choice.aperiodic.slotoffset = 20;
+
+    // optional: posSRSResourceSet_List
+    sRSConfig->posSRSResourceSet_List = calloc_or_fail(1, sizeof(*sRSConfig->posSRSResourceSet_List));
+    f1ap_pos_srs_resource_set_list_t *pos_srs_resource_set_list = sRSConfig->posSRSResourceSet_List;
+    uint32_t pos_srs_resource_set_list_length = 3;
+    pos_srs_resource_set_list->pos_srs_resource_set_list_length = pos_srs_resource_set_list_length;
+    pos_srs_resource_set_list->pos_srs_resource_set_item =
+        calloc_or_fail(pos_srs_resource_set_list_length, sizeof(*pos_srs_resource_set_list->pos_srs_resource_set_item));
+
+    // periodic
+    f1ap_pos_srs_resource_set_item_t *pos_srs_resource_set = &pos_srs_resource_set_list->pos_srs_resource_set_item[0];
+    pos_srs_resource_set->possrsResourceSetID = 0;
+    uint8_t pos_srs_resource_id_list_length = 5;
+    pos_srs_resource_set->possRSResourceID_List.pos_srs_resource_id_list_length = pos_srs_resource_id_list_length;
+    pos_srs_resource_set->possRSResourceID_List.srs_pos_resource_id =
+        calloc_or_fail(pos_srs_resource_id_list_length, sizeof(*pos_srs_resource_set->possRSResourceID_List.srs_pos_resource_id));
+    for (int k = 0; k < pos_srs_resource_id_list_length; k++) {
+      pos_srs_resource_set->possRSResourceID_List.srs_pos_resource_id[k] = k;
+    }
+    pos_srs_resource_set->posresourceSetType.present = F1AP_POS_RESOURCE_SET_TYPE_PR_PERIODIC;
+    // set posperiodicSet = 0 to enable
+    pos_srs_resource_set->posresourceSetType.choice.periodic.posperiodicSet = 0;
+
+    // semi-persistent
+    pos_srs_resource_set = &pos_srs_resource_set_list->pos_srs_resource_set_item[1];
+    pos_srs_resource_set->possrsResourceSetID = 1;
+    pos_srs_resource_id_list_length = 5;
+    pos_srs_resource_set->possRSResourceID_List.pos_srs_resource_id_list_length = pos_srs_resource_id_list_length;
+    pos_srs_resource_set->possRSResourceID_List.srs_pos_resource_id =
+        calloc_or_fail(pos_srs_resource_id_list_length, sizeof(*pos_srs_resource_set->possRSResourceID_List.srs_pos_resource_id));
+    for (int k = 0; k < pos_srs_resource_id_list_length; k++) {
+      pos_srs_resource_set->possRSResourceID_List.srs_pos_resource_id[k] = k;
+    }
+    pos_srs_resource_set->posresourceSetType.present = F1AP_POS_RESOURCE_SET_TYPE_PR_SEMI_PERSISTENT;
+    // set possemi_persistentSet = 0 to enable
+    pos_srs_resource_set->posresourceSetType.choice.semi_persistent.possemi_persistentSet = 0;
+
+    // aperiodic
+    pos_srs_resource_set = &pos_srs_resource_set_list->pos_srs_resource_set_item[2];
+    pos_srs_resource_set->possrsResourceSetID = 2;
+    pos_srs_resource_id_list_length = 5;
+    pos_srs_resource_set->possRSResourceID_List.pos_srs_resource_id_list_length = pos_srs_resource_id_list_length;
+    pos_srs_resource_set->possRSResourceID_List.srs_pos_resource_id =
+        calloc_or_fail(pos_srs_resource_id_list_length, sizeof(*pos_srs_resource_set->possRSResourceID_List.srs_pos_resource_id));
+    for (int k = 0; k < pos_srs_resource_id_list_length; k++) {
+      pos_srs_resource_set->possRSResourceID_List.srs_pos_resource_id[k] = k;
+    }
+    pos_srs_resource_set->posresourceSetType.present = F1AP_POS_RESOURCE_SET_TYPE_PR_APERIODIC;
+    pos_srs_resource_set->posresourceSetType.choice.aperiodic.sRSResourceTrigger_List = 3;
+  }
+
+  F1AP_F1AP_PDU_t *f1enc = encode_positioning_information_update(&orig);
+  F1AP_F1AP_PDU_t *f1dec = f1ap_encode_decode(f1enc);
+  f1ap_msg_free(f1enc);
+
+  f1ap_positioning_information_update_t decoded = {0};
+  bool ret = decode_positioning_information_update(f1dec, &decoded);
+  AssertFatal(ret, "decode_positioning_information_update(): could not decode message\n");
+  f1ap_msg_free(f1dec);
+
+  ret = eq_positioning_information_update(&orig, &decoded);
+  AssertFatal(ret, "eq_positioning_information_update(): decoded message doesn't match\n");
+  free_positioning_information_update(&decoded);
+
+  f1ap_positioning_information_update_t cp = cp_positioning_information_update(&orig);
+  ret = eq_positioning_information_update(&orig, &cp);
+  AssertFatal(ret, "eq_positioning_information_update(): copied message doesn't match\n");
+  free_positioning_information_update(&orig);
+  free_positioning_information_update(&cp);
+
+  printf("%s() successful\n", __func__);
+}
+
 int main()
 {
   test_initial_ul_rrc_message_transfer();
@@ -1840,5 +2144,6 @@ int main()
   test_f1ap_positioning_activation_response();
   test_f1ap_positioning_activation_failure();
   test_f1ap_positioning_deactivation();
+  test_f1ap_positioning_information_update();
   return 0;
 }
