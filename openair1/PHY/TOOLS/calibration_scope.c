@@ -284,13 +284,14 @@ static void zoomIn(OAIgraph_t *graph, threads_t *context, scopeSample_t *timeDom
     return;
   t = n;
   int len = context->dft_sz;
-  int detailLen = min(len, 30);
+  int detailLen = min(len, 600);
+  int beg=max(0, rand()%len - detailLen )/2*2;
   for (int ri = 0; ri < 2; ri++) {
     float *values;
     float *time;
     oai_xygraph_getbuff(graph, &time, &values, detailLen, ri);
     for (int i = 0; i < detailLen; i++)
-      values[i] = ri ? timeDomain[i].i : timeDomain[i].r;
+      values[i] = ri ? timeDomain[beg+i].i : timeDomain[beg+i].r;
     oai_xygraph(graph, time, values, detailLen, ri, 1);
   }
 }

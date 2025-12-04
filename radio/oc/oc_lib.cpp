@@ -236,7 +236,7 @@ static inline int write_block(oc_state_t *s, c16_t *samples, uint sz)
     uint64_t start = rdtsc_oai();
     size_t wrote = write(s->fd_write, s->tx_block[0], sizeof(tx_packet_t) * NB_BLOCKS_PER_WRITE);
     uint64_t end = rdtsc_oai();
-    if (end - start > 150 * 5000)
+    if (end - start > 200 * 5000)
       LOG_E(HW, "one write to xdma took %ld µs, ts:%lu\n", (end - start) / 5000, s->tx_ts);
     if (wrote != sizeof(tx_packet_t) * NB_BLOCKS_PER_WRITE)
       LOG_E(HW, "write to SDR failed, request: %lu, wrote %ld\n", sizeof(tx_packet_t) * NB_BLOCKS_PER_WRITE, wrote);

@@ -31,7 +31,7 @@ void nfapi_setmode(nfapi_mode_t nfapi_mode) {}
 void set_taus_seed(unsigned int seed_init){};
 
 // configmodule_interface_t *uniqCfg = NULL;
-const int tx_ahead = DFT * 6;
+const int tx_ahead = DFT * 7;
 openair0_timestamp rx_timestamp = 0;
 openair0_timestamp tx_timestamp = 0;
 pthread_cond_t tx_trig;
@@ -46,8 +46,8 @@ void *write_thread(void *arg)
     // Better to select a frequency having an integer division with the sampling rate to avoid having DFT leakage later on
     //  .r = cos and .i = sin -> having a positive spectrum
     //  For negative spectrum -> .r = sin and .i = cos
-    samplesTx[0][i].r = 16000 * cos((ts * M_PI * 2 * 30720) / 122880);
-    samplesTx[0][i].i = 16000 * sin((ts * M_PI * 2 * 30720) / 122880); // samplesTx[0][i].r;
+    samplesTx[0][i].r = 32000 * cos((ts * M_PI * 2 * 3072) / 122880);
+    samplesTx[0][i].i = 32000 * sin((ts * M_PI * 2 * 3072) / 122880); // samplesTx[0][i].r;
     // Hamming Window - to allow some pseudo-continuity between batches as this is not a continuously generated signal as in real
     // life
     // samplesTx[0][i].r = (samplesTx[0][i].r) * (0.54 - 0.46 * cos(2 * M_PI * i / (params.dft_sz-1)));
