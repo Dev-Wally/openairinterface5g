@@ -367,11 +367,11 @@ void nr_ue_decode_BCCH_DL_SCH(NR_UE_MAC_INST_t *mac,
   if(ack_nack) {
     LOG_D(NR_MAC, "Decoding NR-BCCH-DL-SCH-Message (SIB1 or SI)\n");
     nr_mac_rrc_data_ind_ue(mac->ue_id, cc_id, gNB_index, frame, slot, 0, mac->physCellId, 0, NR_BCCH_DL_SCH, (uint8_t *) pduP, pdu_len);
-    if (mac->get_sib1)
-      mac->get_sib1 = false;
+    //if (mac->get_sib1)
+    //mac->get_sib1 = false;
     for (int i = 0; i < MAX_SI_GROUPS; i++) {
-      if (mac->get_otherSI[i])
-        mac->get_otherSI[i] = false;
+      //if (mac->get_otherSI[i])
+        //mac->get_otherSI[i] = false;
     }
     mac->si_SchedInfo.si_window_start = -1;
     T(T_NRUE_MAC_DL_PDU_WITH_DATA,
