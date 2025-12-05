@@ -30,104 +30,60 @@ add_executable(textlog textlog.c)
 target_link_libraries(textlog PRIVATE tracer_utils tracer_filter
                       tracer_logger tracer_view)
 
-include(FetchContent)
 
-find_library(CLICKHOUSE_CPP clickhouse-cpp-lib)
+add_subdirectory(filter)
+add_subdirectory(logger)
+add_subdirectory(view)
 
-if(NOT CLICKHOUSE_CPP)
+# Option to enable record_db tracer tool with ClickHouse database support
+add_boolean_option(T_RECORD_DB OFF "Compile record_db tracer tool with ClickHouse support" OFF)
+
+
+if(T_RECORD_DB)
   # Save current BUILD_SHARED_LIBS setting
   set(SAVED_BUILD_SHARED_LIBS ${BUILD_SHARED_LIBS})
 
   # Configure options for clickhouse-cpp
   set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
 
-  # Save current compiler flags and disable -Werror for clickhouse-cpp
-  set(SAVED_CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+  # Save current compiler flags and disable -Werror for zstd
   set(SAVED_CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
 
-  # Remove -Werror and similar flags
-  string(REPLACE "-Werror" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-  string(REPLACE "-Werror" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
-  string(REPLACE "-Wall" "-w" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-  string(REPLACE "-Wall" "-w" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
+  # Check if system zstd library is available
+  find_library(ZSTD_LIBRARY NAMES zstd)
+  if(ZSTD_LIBRARY)
+    # Use system zstd library to avoid building legacy zstd code with warnings
+    set(WITH_SYSTEM_ZSTD ON CACHE BOOL "" FORCE)
+  else()
+    # Fall back to bundled zstd and suppress warnings from legacy code
+    # https://github.com/ClickHouse/clickhouse-cpp/blob/master/contrib/zstd/zstd/legacy/zstd_v01.c#L1935
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-maybe-uninitialized -Wno-uninitialized")
+  endif()
 
+  include(FetchContent)
   FetchContent_Declare(clickhouse-cpp
     GIT_REPOSITORY https://github.com/ClickHouse/clickhouse-cpp.git
     GIT_TAG        master
   )
-
   FetchContent_MakeAvailable(clickhouse-cpp)
 
   # Restore original compiler flags and BUILD_SHARED_LIBS
-  set(CMAKE_CXX_FLAGS "${SAVED_CMAKE_CXX_FLAGS}")
   set(CMAKE_C_FLAGS "${SAVED_CMAKE_C_FLAGS}")
   set(BUILD_SHARED_LIBS ${SAVED_BUILD_SHARED_LIBS} CACHE BOOL "" FORCE)
 
-  if(TARGET clickhouse-cpp-lib)
-    set(CLICKHOUSE_CPP clickhouse-cpp-lib)
-    message(STATUS "ClickHouse C++ library fetched and configured")
-  endif()
-endif()
+  FetchContent_Declare(fmtlog
+    GIT_REPOSITORY https://github.com/MengRao/fmtlog
+    GIT_TAG        main
+    GIT_SHALLOW FALSE
+  )
+  FetchContent_MakeAvailable(fmtlog)
 
-add_subdirectory(filter)
-add_subdirectory(logger)
-add_subdirectory(view)
-
-set(FETCHCONTENT_QUIET FALSE)
-FetchContent_Declare(fmtlog
-  GIT_REPOSITORY https://github.com/MengRao/fmtlog
-  GIT_TAG        main
-  GIT_SHALLOW FALSE
-)
-FetchContent_MakeAvailable(fmtlog)
-
-# Create fmtlog library target if not already created
-if(NOT TARGET fmtlog-shared AND DEFINED fmtlog_SOURCE_DIR)
-  # Save and set BUILD_SHARED_LIBS for fmt
-  set(SAVED_BUILD_SHARED_LIBS_FMT ${BUILD_SHARED_LIBS})
-
-  # First, build fmt library (fmtlog's dependency) as shared
-  set(FMT_INSTALL OFF CACHE BOOL "" FORCE)
-  set(FMT_HEADER_ONLY OFF CACHE BOOL "" FORCE)
-  set(FMT_TEST OFF CACHE BOOL "" FORCE)
-  set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
-  add_subdirectory(${fmtlog_SOURCE_DIR}/fmt ${CMAKE_CURRENT_BINARY_DIR}/fmt-build EXCLUDE_FROM_ALL)
-
-  # Restore BUILD_SHARED_LIBS after fmt
-  set(BUILD_SHARED_LIBS ${SAVED_BUILD_SHARED_LIBS_FMT} CACHE BOOL "" FORCE)
-
-  # Build fmtlog as a shared library
-  add_library(fmtlog-shared SHARED ${fmtlog_SOURCE_DIR}/fmtlog.cc)
-  target_include_directories(fmtlog-shared PUBLIC ${fmtlog_SOURCE_DIR})
-  target_link_libraries(fmtlog-shared PUBLIC pthread fmt)
-  # Create alias for consistency
-  add_library(fmtlog::fmtlog ALIAS fmtlog-shared)
-endif()
-
-# Now build record_db with fmtlog support
-if(CLICKHOUSE_CPP OR TARGET clickhouse-cpp-lib)
   add_executable(record_db record_db.cpp)
 
-  if(TARGET clickhouse-cpp-lib)
-    if(TARGET fmtlog-shared)
-      target_include_directories(record_db PRIVATE ${fmtlog_SOURCE_DIR} ${fmtlog_SOURCE_DIR}/fmt/include)
-      target_link_libraries(record_db PRIVATE tracer_utils clickhouse-cpp-lib fmtlog-shared fmt)
-      message(STATUS "Building record_db with ClickHouse and fmtlog support (shared libraries)")
-    endif()
-  else()
-    if(TARGET fmtlog-shared)
-      target_include_directories(record_db PRIVATE ${fmtlog_SOURCE_DIR} ${fmtlog_SOURCE_DIR}/fmt/include)
-      target_link_libraries(record_db PRIVATE tracer_utils ${CLICKHOUSE_CPP} fmtlog-shared fmt)
-      message(STATUS "Building record_db with ClickHouse and fmtlog support (shared libraries)")
-    endif()
-  endif()
+  target_include_directories(record_db PRIVATE ${fmtlog_SOURCE_DIR} ${fmtlog_SOURCE_DIR}/fmt/include)
+  target_link_libraries(record_db PRIVATE tracer_utils clickhouse-cpp-lib fmtlog-shared fmt)
 
-  target_compile_options(record_db PRIVATE -Wno-error)
-  target_compile_features(record_db PRIVATE cxx_std_11)
-else()
-  message(STATUS "ClickHouse C++ library not found - skipping record_db")
-  message(STATUS "  To enable: install from https://github.com/ClickHouse/clickhouse-cpp")
-endif()
+endif() # T_RECORD_DB
 
 add_custom_target(T_tools)
 add_dependencies(T_tools

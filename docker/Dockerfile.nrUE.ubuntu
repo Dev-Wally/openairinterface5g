@@ -66,7 +66,8 @@ RUN apt-get update && \
         iproute2 \
         iperf3 \
         iperf \
-        libyaml-cpp-dev && \
+        libyaml-cpp-dev \
+        libzstd1 && \
 # if the --sanitize option was used to build, additional packages are required
     /bin/bash -c 'if [[ "$BUILD_OPTION" = "--sanitize" ]]; then DEBIAN_FRONTEND=noninteractive apt-get install --yes \
         libasan8 \
@@ -77,8 +78,7 @@ RUN apt-get update && \
 WORKDIR /opt/oai-nr-ue/bin
 COPY --from=nr-ue-build \
     /oai-ran/cmake_targets/ran_build/build/nr-uesoftmodem \
-    /oai-ran/cmake_targets/ran_build/build/common/utils/T/tracer/record \
-    /oai-ran/cmake_targets/ran_build/build/common/utils/T/tracer/record_db \
+    /oai-ran/cmake_targets/ran_build/build/common/utils/T/tracer/record* \
     ./
 
 COPY ./docker/scripts/nr_ue_entrypoint.sh ./entrypoint.sh
@@ -99,8 +99,9 @@ COPY --from=nr-ue-build \
     /oai-ran/cmake_targets/ran_build/build/libtelnetsrv.so \
     /oai-ran/cmake_targets/ran_build/build/libparams_yaml.so \
     /oai-ran/cmake_targets/ran_build/build/libvrtsim.so \
-    /oai-ran/cmake_targets/ran_build/build/_deps/fmtlog-build/libfmtlog-shared.so \
-    /oai-ran/cmake_targets/ran_build/build/_deps/clickhouse-cpp-build/clickhouse/libclickhouse-cpp-lib.so \
+    #Wildcards so it doesn't fail if not present
+    /oai-ran/cmake_targets/ran_build/build/_deps*/fmtlog-build*/libfmtlog-shared*.so \
+    /oai-ran/cmake_targets/ran_build/build/_deps*/clickhouse-cpp-build*/clickhouse/libclickhouse*.so \
     /usr/local/lib/
 
 #    /oai-ran/cmake_targets/ran_build/build/libimscope.so \
