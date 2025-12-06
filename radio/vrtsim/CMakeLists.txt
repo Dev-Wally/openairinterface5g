@@ -2,11 +2,15 @@
 add_library(noise_device STATIC noise_device.c)
 target_link_libraries(noise_device PRIVATE log_headers)
 
-# Collect vrtsim sources - always include CIR DB sources
-set(VRTSIM_SOURCES vrtsim.c cirdb_provider.c cirdb_yaml.cpp)
-
 # vrtsim module
-add_library(vrtsim MODULE ${VRTSIM_SOURCES})
+add_library(vrtsim MODULE)
+
+target_sources(vrtsim PRIVATE
+  vrtsim.c
+  cirdb_provider.c
+  cirdb_yaml.cpp
+)
+
 set_target_properties(vrtsim PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 find_package(Threads REQUIRED)

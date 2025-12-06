@@ -27,9 +27,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <libgen.h>
-#include <limits.h>
-#include <unistd.h>
 
 #include "common/utils/LOG/log.h"
 #include "common/utils/assertions.h"
@@ -82,66 +79,11 @@ typedef struct {
   /* Published pointer location owned by caller */
   channel_desc_t **channel_desc_out;
 
-  /* Path resolution helper */
-  char path_override[PATH_MAX];
-
   /* Bookkeeping of last step computed from elapsed time */
   int64_t last_step_applied;  /* -1 until first update */
 } cirdb_g;
 
 static cirdb_g G;
-
-/* returns 1 if file exists and is readable */
-static int file_readable(const char *p) { return p && p[0] && access(p, R_OK) == 0; }
-
-static int get_exe_dir(char out[PATH_MAX]) {
-  char exe[PATH_MAX] = {0};
-  ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
-  if (n <= 0) return 0;
-  exe[n] = 0;
-  char tmp[PATH_MAX];
-  if (snprintf(tmp, sizeof(tmp), "%s", exe) >= (int)sizeof(tmp)) return 0;
-  char *dir = dirname(tmp);
-  if (!dir || !dir[0]) return 0;
-  if (snprintf(out, PATH_MAX, "%s", dir) >= (int)PATH_MAX) return 0;
-  return 1;
-}
-
-static int path_join(char out[PATH_MAX], const char *dir, const char *leaf) {
-  if (!dir || !leaf) return 0;
-  size_t ld = strnlen(dir, PATH_MAX);
-  size_t ll = strnlen(leaf, PATH_MAX);
-  if (ld + 1 + ll + 1 > PATH_MAX) return 0;
-  int n = snprintf(out, PATH_MAX, "%s/%s", dir, leaf);
-  return n > 0 && n < (int)PATH_MAX;
-}
-
-/* Optional public override helper kept for backward compatibility */
-void cirdb_set_path_override(const char *path) {
-  if (!path) { G.path_override[0] = '\0'; return; }
-  size_t n = strnlen(path, PATH_MAX - 1);
-  memcpy(G.path_override, path, n);
-  G.path_override[n] = '\0';
-}
-
-/* Resolve cir_db.bin path */
-static const char *resolve_db_path(char out[PATH_MAX]) {
-  if (file_readable(G.path_override)) {
-    snprintf(out, PATH_MAX, "%s", G.path_override);
-    return out;
-  }
-  char exe_dir[PATH_MAX];
-  if (get_exe_dir(exe_dir)) {
-    if (path_join(out, exe_dir, "cir_db.bin") && file_readable(out)) return out;
-    if (path_join(out, exe_dir, "radio/vrtsim/cir_db.bin") && file_readable(out)) return out;
-  }
-  snprintf(out, PATH_MAX, "%s", "cir_db.bin");
-  if (file_readable(out)) return out;
-  snprintf(out, PATH_MAX, "%s", "radio/vrtsim/cir_db.bin");
-  if (file_readable(out)) return out;
-  snprintf(out, PATH_MAX, "%s", "cir_db.bin");
-  return out;
-}
 
 static inline void fread_exact(void *dst, size_t sz, FILE *fh) {
   size_t r = fread(dst, 1, sz, fh);
@@ -156,7 +98,7 @@ static inline size_t cf_bytes(size_t n) { return n * sizeof(struct complexf); }
 /* Point channel_desc ch_ps into a compacted taps buffer */
 static void point_channel_desc(channel_desc_t *ch,
                                struct complexf *base,
-                               int num_tx, int num_rx, int L_out) {
+                               int num_tx, int num_rx, size_t L_out) {
   for (int aarx = 0; aarx < num_rx; aarx++) {
     for (int aatx = 0; aatx < num_tx; aatx++) {
       int link = aarx + num_rx * aatx;
@@ -173,12 +115,12 @@ static void point_channel_desc(channel_desc_t *ch,
 static void compact_L_out(struct complexf *dst,
                           const struct complexf *src_full,
                           int num_tx, int num_rx,
-                          int L_full, int L_out) {
+                          size_t L_full, size_t L_out) {
   for (int aatx = 0; aatx < num_tx; aatx++) {
     for (int aarx = 0; aarx < num_rx; aarx++) {
-      int link = aarx + num_rx * aatx;
-      const struct complexf *src = &src_full[(size_t)link * (size_t)L_full];
-      struct complexf *dst_link = &dst[(size_t)link * (size_t)L_out];
+      size_t link = aarx + num_rx * aatx;
+      const struct complexf *src = &src_full[link * L_full];
+      struct complexf *dst_link = &dst[link * L_out];
       memcpy(dst_link, src, cf_bytes(L_out));
     }
   }
@@ -187,8 +129,8 @@ static void compact_L_out(struct complexf *dst,
 /* Load snapshot index s into the next publication buffer and flip */
 static void load_snapshot_and_publish(uint32_t s)
 {
-  uint64_t stride = (uint64_t)G.n_tx * (uint64_t)G.n_rx *
-                    (uint64_t)G.L_full * sizeof(struct complexf);
+  uint64_t stride = (uint64_t)G.n_tx * G.n_rx * G.L_full * 
+            sizeof(struct complexf);
   uint64_t off = G.sel_offset + (uint64_t)s * stride;
 
   if (fseeko(G.fh, (off_t)off, SEEK_SET) != 0) {
@@ -202,11 +144,11 @@ static void load_snapshot_and_publish(uint32_t s)
 
   compact_L_out((struct complexf *)buf->taps_blob,
                 (const struct complexf *)G.snapshot_tmp,
-                G.n_tx, G.n_rx, G.L_full, (int)G.L_out);
+                G.n_tx, G.n_rx, G.L_full, G.L_out);
 
   point_channel_desc(buf->ch,
                      (struct complexf *)buf->taps_blob,
-                     G.n_tx, G.n_rx, (int)G.L_out);
+                     G.n_tx, G.n_rx, G.L_out);
 
   *G.channel_desc_out = buf->ch;
   G.cur = next;
@@ -226,31 +168,21 @@ void cirdb_connect(int id,
   G.cur               = 0;
   G.last_step_applied = -1;
 
-  /* Resolve binary path with priority: sel->bin_path, optional override, exe-dir fallbacks, CWD fallbacks */
-  char binpath[PATH_MAX];
-  const char *use_bin = NULL;
-  if (sel && sel->bin_path && sel->bin_path[0]) {
-    use_bin = sel->bin_path;
-  } else {
-    use_bin = resolve_db_path(binpath);
-  }
-  G.fh = fopen(use_bin, "rb");
-  AssertFatal(G.fh != NULL, "open %s failed, errno=%d", use_bin, errno);
+  /* Require explicit paths in cirdb_select_opts_t */
+  AssertFatal(sel != NULL, "cirdb_select_opts_t must not be NULL");
+  AssertFatal(sel->bin_path && sel->bin_path[0],
+              "CIRDB requires explicit bin_path in cirdb_select_opts_t");
+  AssertFatal(sel->yaml_path && sel->yaml_path[0],
+              "CIRDB requires explicit yaml_path in cirdb_select_opts_t");
 
-  /* Resolve YAML sidecar path with priority: sel->yaml_path, then derive from bin */
-  char sidecar[PATH_MAX];
-  if (sel && sel->yaml_path && sel->yaml_path[0]) {
-    snprintf(sidecar, PATH_MAX, "%s", sel->yaml_path);
-  } else {
-    size_t n = strnlen(use_bin, PATH_MAX - 6);
-    snprintf(sidecar, PATH_MAX, "%s", use_bin);
-    if (n >= 4 && strcmp(&use_bin[n-4], ".bin") == 0) {
-      sidecar[n] = '\0';
-      snprintf(sidecar + n, PATH_MAX - n, "%s", ".yaml");
-    } else {
-      snprintf(sidecar, PATH_MAX, "%s.yaml", use_bin);
-    }
-  }
+  const char *use_bin = sel->bin_path;
+  const char *sidecar = sel->yaml_path;
+
+  LOG_I(HW, "CIRDB: using database %s with metadata %s", use_bin, sidecar);
+
+  G.fh = fopen(use_bin, "rb");
+  AssertFatal(G.fh != NULL, "Cannot open CIRDB database file '%s': %s", 
+              use_bin, strerror(errno));
 
   /* Selection request */
   int   want_model_id = (sel && sel->want_model_id  > 0) ? sel->want_model_id  : -1;
@@ -295,17 +227,16 @@ void cirdb_connect(int id,
   G.L_out         = (m.L <= MAX_L_PUBLISH ? (uint32_t)m.L : MAX_L_PUBLISH);
   G.snap_idx      = 0;
 
-  G.snapshot_tmp_bytes = (size_t)G.n_tx * (size_t)G.n_rx *
-                         (size_t)G.L_full * sizeof(struct complexf);
-  G.snapshot_tmp = calloc(1, G.snapshot_tmp_bytes);
-  AssertFatal(G.snapshot_tmp != NULL, "Alloc snapshot_tmp failed");
+  G.snapshot_tmp_bytes = (size_t)G.n_tx * G.n_rx *
+                         G.L_full * sizeof(struct complexf);
+  G.snapshot_tmp = calloc_or_fail(1, G.snapshot_tmp_bytes);
 
   for (int i = 0; i < NUM_TAPS_BUFFERS; i++) {
-    size_t blob_cf = (size_t)G.n_tx * (size_t)G.n_rx * (size_t)G.L_out;
+    size_t blob_cf = (size_t)G.n_tx * G.n_rx * G.L_out;
     G.bufs[i].taps_blob = calloc(1, blob_cf * sizeof(struct complexf));
     AssertFatal(G.bufs[i].taps_blob != NULL, "Alloc taps_blob failed");
-    G.bufs[i].ch = (channel_desc_t *)calloc(1, sizeof(channel_desc_t));
-    G.bufs[i].ch->ch_ps = (struct complexf **)calloc(G.n_rx * G.n_tx, sizeof(struct complexf *));
+    G.bufs[i].ch = (channel_desc_t *)calloc_or_fail(1, sizeof(channel_desc_t));
+    G.bufs[i].ch->ch_ps = (struct complexf **)calloc_or_fail(G.n_rx * G.n_tx, sizeof(struct complexf *));
     G.bufs[i].ch->nb_tx = G.n_tx;
     G.bufs[i].ch->nb_rx = G.n_rx;
   }
