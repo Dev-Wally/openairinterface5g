@@ -46,6 +46,7 @@
     000019
     000020
     000021
+    000022
   </TestCaseRequestedList>
   <TestCaseExclusionList></TestCaseExclusionList>
 
@@ -122,6 +123,13 @@
   </testCase>
 
   <testCase id="000011">
+    <class>Custom_Command</class>
+    <desc>Setup IP route for UL traffic</desc>
+    <node>jetson2-oai</node>
+    <command>sudo ip route add 172.21.6.105 via 13.1.1.100 dev oaitun_ue1</command>
+  </testCase>
+
+  <testCase id="000012">
     <class>Ping</class>
     <desc>Ping: 20pings in 20sec</desc>
     <id>oai_ue_jetson2</id>
@@ -131,7 +139,7 @@
     <ping_rttavg_threshold>25</ping_rttavg_threshold>
   </testCase>
 
-  <testCase id="000012">
+  <testCase id="000013">
     <class>Iperf</class>
     <desc>iperf (UL/10Mbps/UDP)(30 sec)</desc>
     <iperf_args>-u -b 10M -t 30 -i 1</iperf_args>
@@ -141,7 +149,7 @@
     <iperf_bitrate_threshold>80</iperf_bitrate_threshold>
   </testCase>
 
-  <testCase id="000013">
+  <testCase id="000014">
     <class>Iperf</class>
     <desc>iperf (DL/10Mbps/UDP)(30 sec)</desc>
     <iperf_args>-u -b 10M -t 30 -i 1 -R</iperf_args>
@@ -151,7 +159,7 @@
     <iperf_bitrate_threshold>80</iperf_bitrate_threshold>
   </testCase>
 
-  <testCase id="000014">
+  <testCase id="000015">
     <class>Iperf</class>
     <desc>iperf (UL/30Mbps/UDP)(30 sec)</desc>
     <may_fail>true</may_fail>
@@ -162,7 +170,7 @@
     <iperf_bitrate_threshold>80</iperf_bitrate_threshold>
   </testCase>
 
-  <testCase id="000015">
+  <testCase id="000016">
     <class>Iperf</class>
     <desc>iperf (DL/30Mbps/UDP)(30 sec)</desc>
     <may_fail>true</may_fail>
@@ -173,7 +181,7 @@
     <iperf_bitrate_threshold>80</iperf_bitrate_threshold>
   </testCase>
 
-  <testCase id="000016">
+  <testCase id="000017">
     <class>Undeploy_Object</class>
     <always_exec>true</always_exec>
     <desc>Undeploy nr UE</desc>
@@ -181,7 +189,7 @@
     <yaml_path>ci-scripts/yaml_files/sa_b200_jetson_nrue</yaml_path>
   </testCase>
 
-  <testCase id="000017">
+  <testCase id="000018">
     <class>Undeploy_Object</class>
     <always_exec>true</always_exec>
     <desc>Undeploy gNB</desc>
@@ -191,7 +199,7 @@
     <u_retx_th>20,100,100,100</u_retx_th>
   </testCase>
 
-  <testCase id="000018">
+  <testCase id="000019">
     <class>Custom_Script</class>
     <always_exec>true</always_exec>
     <desc>Configure 100 MHz bandwidth on WNC RU</desc>
@@ -200,7 +208,7 @@
     <args>100 reboot</args>
   </testCase>
 
-  <testCase id="000019">
+  <testCase id="000020">
     <class>Clean_Test_Server_Images</class>
     <always_exec>true</always_exec>
     <desc>Clean Test Images on Test Server</desc>
@@ -208,7 +216,7 @@
     <images>oai-gnb-aerial</images>
   </testCase>
 
-  <testCase id="000020">
+  <testCase id="000021">
     <class>Clean_Test_Server_Images</class>
     <always_exec>true</always_exec>
     <desc>Clean Test Images on Test Server</desc>
@@ -216,7 +224,7 @@
     <images>oai-nr-ue</images>
   </testCase>
 
-  <testCase id="000021">
+  <testCase id="000022">
     <class>UndeployCoreNetwork</class>
     <always_exec>true</always_exec>
     <desc>Terminate 5G Core</desc>
