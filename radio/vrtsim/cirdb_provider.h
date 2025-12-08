@@ -36,12 +36,12 @@
                   Set < 0 to express no preference.
 */
 typedef struct {
-  const char *yaml_path;     /* optional absolute path to vrtsim.yaml */
-  const char *bin_path;      /* optional absolute path to cir_db.bin  */
+  const char *yaml_path; /* optional absolute path to vrtsim.yaml */
+  const char *bin_path; /* optional absolute path to cir_db.bin  */
 
-  int   want_model_id;       /* 0..4, or <0 for no preference */
-  float want_ds_ns;          /* nonnegative, or <0 for no preference */
-  float want_speed_mps;      /* nonnegative, or <0 for no preference */
+  int want_model_id; /* 0..4, or <0 for no preference */
+  float want_ds_ns; /* nonnegative, or <0 for no preference */
+  float want_speed_mps; /* nonnegative, or <0 for no preference */
 } cirdb_select_opts_t;
 
 /* Initialize provider and publish snapshot 0 through channel_desc_out. */

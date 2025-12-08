@@ -36,11 +36,11 @@
 #include "cirdb_yaml.h"
 
 #define NUM_TAPS_BUFFERS 4
-#define MAX_L_PUBLISH    8
+#define MAX_L_PUBLISH 8
 
 typedef struct {
-  void *taps_blob;          /* contiguous complexf for all links */
-  channel_desc_t *ch;       /* ch_ps points into taps_blob */
+  void *taps_blob; /* contiguous complexf for all links */
+  channel_desc_t *ch; /* ch_ps points into taps_blob */
 } cirdb_buffer_t;
 
 typedef struct {
@@ -73,19 +73,20 @@ typedef struct {
   int cur;
 
   /* Temporary read buffer for one snapshot of full L_full taps */
-  void  *snapshot_tmp;
+  void *snapshot_tmp;
   size_t snapshot_tmp_bytes;
 
   /* Published pointer location owned by caller */
   channel_desc_t **channel_desc_out;
 
   /* Bookkeeping of last step computed from elapsed time */
-  int64_t last_step_applied;  /* -1 until first update */
+  int64_t last_step_applied; /* -1 until first update */
 } cirdb_g;
 
 static cirdb_g G;
 
-static inline void fread_exact(void *dst, size_t sz, FILE *fh) {
+static inline void fread_exact(void *dst, size_t sz, FILE *fh)
+{
   size_t r = fread(dst, 1, sz, fh);
   if (r != sz) {
     LOG_E(HW, "CIRDB short read: expected %zu got %zu errno=%d\n", sz, r, errno);
@@ -93,12 +94,14 @@ static inline void fread_exact(void *dst, size_t sz, FILE *fh) {
   }
 }
 
-static inline size_t cf_bytes(size_t n) { return n * sizeof(struct complexf); }
+static inline size_t cf_bytes(size_t n)
+{
+  return n * sizeof(struct complexf);
+}
 
 /* Point channel_desc ch_ps into a compacted taps buffer */
-static void point_channel_desc(channel_desc_t *ch,
-                               struct complexf *base,
-                               int num_tx, int num_rx, size_t L_out) {
+static void point_channel_desc(channel_desc_t *ch, struct complexf *base, int num_tx, int num_rx, size_t L_out)
+{
   for (int aarx = 0; aarx < num_rx; aarx++) {
     for (int aatx = 0; aatx < num_tx; aatx++) {
       int link = aarx + num_rx * aatx;
@@ -114,8 +117,11 @@ static void point_channel_desc(channel_desc_t *ch,
 /* Copy first L_out taps per link from a full L_full snapshot */
 static void compact_L_out(struct complexf *dst,
                           const struct complexf *src_full,
-                          int num_tx, int num_rx,
-                          size_t L_full, size_t L_out) {
+                          int num_tx,
+                          int num_rx,
+                          size_t L_full,
+                          size_t L_out)
+{
   for (int aatx = 0; aatx < num_tx; aatx++) {
     for (int aarx = 0; aarx < num_rx; aarx++) {
       size_t link = aarx + num_rx * aatx;
@@ -129,8 +135,7 @@ static void compact_L_out(struct complexf *dst,
 /* Load snapshot index s into the next publication buffer and flip */
 static void load_snapshot_and_publish(uint32_t s)
 {
-  uint64_t stride = (uint64_t)G.n_tx * G.n_rx * G.L_full * 
-            sizeof(struct complexf);
+  uint64_t stride = (uint64_t)G.n_tx * G.n_rx * G.L_full * sizeof(struct complexf);
   uint64_t off = G.sel_offset + (uint64_t)s * stride;
 
   if (fseeko(G.fh, (off_t)off, SEEK_SET) != 0) {
@@ -142,13 +147,9 @@ static void load_snapshot_and_publish(uint32_t s)
   int next = (G.cur + 1) % NUM_TAPS_BUFFERS;
   cirdb_buffer_t *buf = &G.bufs[next];
 
-  compact_L_out((struct complexf *)buf->taps_blob,
-                (const struct complexf *)G.snapshot_tmp,
-                G.n_tx, G.n_rx, G.L_full, G.L_out);
+  compact_L_out((struct complexf *)buf->taps_blob, (const struct complexf *)G.snapshot_tmp, G.n_tx, G.n_rx, G.L_full, G.L_out);
 
-  point_channel_desc(buf->ch,
-                     (struct complexf *)buf->taps_blob,
-                     G.n_tx, G.n_rx, G.L_out);
+  point_channel_desc(buf->ch, (struct complexf *)buf->taps_blob, G.n_tx, G.n_rx, G.L_out);
 
   *G.channel_desc_out = buf->ch;
   G.cur = next;
@@ -162,18 +163,16 @@ void cirdb_connect(int id,
 {
   (void)id;
   memset(&G, 0, sizeof(G));
-  G.channel_desc_out  = channel_desc_out;
-  G.num_tx            = num_tx_antennas;
-  G.num_rx            = num_rx_antennas;
-  G.cur               = 0;
+  G.channel_desc_out = channel_desc_out;
+  G.num_tx = num_tx_antennas;
+  G.num_rx = num_rx_antennas;
+  G.cur = 0;
   G.last_step_applied = -1;
 
   /* Require explicit paths in cirdb_select_opts_t */
   AssertFatal(sel != NULL, "cirdb_select_opts_t must not be NULL");
-  AssertFatal(sel->bin_path && sel->bin_path[0],
-              "CIRDB requires explicit bin_path in cirdb_select_opts_t");
-  AssertFatal(sel->yaml_path && sel->yaml_path[0],
-              "CIRDB requires explicit yaml_path in cirdb_select_opts_t");
+  AssertFatal(sel->bin_path && sel->bin_path[0], "CIRDB requires explicit bin_path in cirdb_select_opts_t");
+  AssertFatal(sel->yaml_path && sel->yaml_path[0], "CIRDB requires explicit yaml_path in cirdb_select_opts_t");
 
   const char *use_bin = sel->bin_path;
   const char *sidecar = sel->yaml_path;
@@ -181,26 +180,23 @@ void cirdb_connect(int id,
   LOG_I(HW, "CIRDB: using database %s with metadata %s", use_bin, sidecar);
 
   G.fh = fopen(use_bin, "rb");
-  AssertFatal(G.fh != NULL, "Cannot open CIRDB database file '%s': %s", 
-              use_bin, strerror(errno));
+  AssertFatal(G.fh != NULL, "Cannot open CIRDB database file '%s': %s", use_bin, strerror(errno));
 
   /* Selection request */
-  int   want_model_id = (sel && sel->want_model_id  > 0) ? sel->want_model_id  : -1;
-  float want_ds       = (sel && sel->want_ds_ns     > 0) ? sel->want_ds_ns     : -1.0f;
-  float want_speed    = (sel && sel->want_speed_mps > 0) ? sel->want_speed_mps : -1.0f;
+  int want_model_id = (sel && sel->want_model_id > 0) ? sel->want_model_id : -1;
+  float want_ds = (sel && sel->want_ds_ns > 0) ? sel->want_ds_ns : -1.0f;
+  float want_speed = (sel && sel->want_speed_mps > 0) ? sel->want_speed_mps : -1.0f;
 
   cirdb_entry_meta_t m = (cirdb_entry_meta_t){0};
-  cirdb_select_req_t req = {
-    .want_model_id    = want_model_id,
-    .want_tx          = G.num_tx,
-    .want_rx          = G.num_rx,
-    .want_ds_ns       = want_ds,
-    .want_speed_mps   = want_speed,
-    .allow_shape_swap = 1,
-    .w_ds             = 1.0f,
-    .w_speed          = 0.2f,
-    .yaml_path        = sidecar
-  };
+  cirdb_select_req_t req = {.want_model_id = want_model_id,
+                            .want_tx = G.num_tx,
+                            .want_rx = G.num_rx,
+                            .want_ds_ns = want_ds,
+                            .want_speed_mps = want_speed,
+                            .allow_shape_swap = 1,
+                            .w_ds = 1.0f,
+                            .w_speed = 0.2f,
+                            .yaml_path = sidecar};
 
   int ok = cirdb_yaml_select(&req, &m);
 
@@ -213,22 +209,21 @@ void cirdb_connect(int id,
 
   AssertFatal(ok > 0, "No suitable CIR entry found in YAML %s", sidecar);
 
-  G.model_id      = m.model_id;
-  G.n_tx          = m.n_tx;
-  G.n_rx          = m.n_rx;
-  G.L_full        = m.L;
-  G.S             = m.S;
-  G.fs_hz         = m.fs_hz;
+  G.model_id = m.model_id;
+  G.n_tx = m.n_tx;
+  G.n_rx = m.n_rx;
+  G.L_full = m.L;
+  G.S = m.S;
+  G.fs_hz = m.fs_hz;
   G.snapshot_dt_s = m.snapshot_dt_s;
-  G.ds_ns         = m.ds_ns;
-  G.speed_mps     = m.speed_mps;
-  G.sel_offset    = m.offset_bytes;
-  G.sel_nbytes    = m.nbytes;
-  G.L_out         = (m.L <= MAX_L_PUBLISH ? (uint32_t)m.L : MAX_L_PUBLISH);
-  G.snap_idx      = 0;
+  G.ds_ns = m.ds_ns;
+  G.speed_mps = m.speed_mps;
+  G.sel_offset = m.offset_bytes;
+  G.sel_nbytes = m.nbytes;
+  G.L_out = (m.L <= MAX_L_PUBLISH ? (uint32_t)m.L : MAX_L_PUBLISH);
+  G.snap_idx = 0;
 
-  G.snapshot_tmp_bytes = (size_t)G.n_tx * G.n_rx *
-                         G.L_full * sizeof(struct complexf);
+  G.snapshot_tmp_bytes = (size_t)G.n_tx * G.n_rx * G.L_full * sizeof(struct complexf);
   G.snapshot_tmp = calloc_or_fail(1, G.snapshot_tmp_bytes);
 
   for (int i = 0; i < NUM_TAPS_BUFFERS; i++) {
@@ -245,18 +240,30 @@ void cirdb_connect(int id,
     load_snapshot_and_publish(0);
   }
 
-  LOG_I(HW, "CIRDB: model=%d DS=%.3fns shape=%ux%u L=%u/%u S=%u fs=%.0f dt=%.6fs speed=%.3fm/s",
-        G.model_id, G.ds_ns, G.n_tx, G.n_rx, G.L_out, G.L_full,
-        G.S, G.fs_hz, G.snapshot_dt_s, G.speed_mps);
+  LOG_I(HW,
+        "CIRDB: model=%d DS=%.3fns shape=%ux%u L=%u/%u S=%u fs=%.0f dt=%.6fs speed=%.3fm/s",
+        G.model_id,
+        G.ds_ns,
+        G.n_tx,
+        G.n_rx,
+        G.L_out,
+        G.L_full,
+        G.S,
+        G.fs_hz,
+        G.snapshot_dt_s,
+        G.speed_mps);
 }
 
 void cirdb_update(uint64_t ns_since_start)
 {
-  if (!G.channel_desc_out || !*G.channel_desc_out) return;
-  if (G.S <= 0) return;
+  if (!G.channel_desc_out || !*G.channel_desc_out)
+    return;
+  if (G.S <= 0)
+    return;
 
   double dt_s = (G.snapshot_dt_s > 0.0 ? G.snapshot_dt_s : 0.5);
-  if (dt_s <= 0.0) dt_s = 0.5;
+  if (dt_s <= 0.0)
+    dt_s = 0.5;
 
   double steps_f = (ns_since_start * 1e-9) / dt_s;
   int64_t step = (int64_t)(steps_f >= 0.0 ? steps_f : 0.0);
@@ -279,7 +286,8 @@ void cirdb_stop(void)
     }
   }
   free(G.snapshot_tmp);
-  if (G.fh) fclose(G.fh);
+  if (G.fh)
+    fclose(G.fh);
   memset(&G, 0, sizeof(G));
   G.last_step_applied = -1;
 }

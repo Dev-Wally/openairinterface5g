@@ -27,20 +27,24 @@ extern "C" {
 #include "common/utils/LOG/log.h"
 }
 
-static inline double dabs(double x){ return x < 0 ? -x : x; }
+static inline double dabs(double x)
+{
+  return x < 0 ? -x : x;
+}
 
-int cirdb_yaml_scan(const char *yaml_path) {
+int cirdb_yaml_scan(const char *yaml_path)
+{
   YAML::Node root;
   try {
     root = YAML::LoadFile(yaml_path);
   } catch (const YAML::Exception &e) {
     LOG_E(HW, "CIRDB YAML parse error in %s: %s\n", yaml_path, e.what());
-    return -1;  
+    return -1;
   }
   auto ents = root["entries"];
   if (!ents || !ents.IsSequence()) {
     LOG_E(HW, "CIRDB YAML: missing or invalid 'entries' in %s\n", yaml_path);
-    return -1; 
+    return -1;
   }
 
   int n = static_cast<int>(ents.size());
@@ -48,10 +52,11 @@ int cirdb_yaml_scan(const char *yaml_path) {
   return n;
 }
 
-int cirdb_yaml_select(const cirdb_select_req_t *req, cirdb_entry_meta_t *out) {
+int cirdb_yaml_select(const cirdb_select_req_t *req, cirdb_entry_meta_t *out)
+{
   if (!req || !out || !req->yaml_path) {
     LOG_E(HW, "CIRDB YAML: invalid arguments to cirdb_yaml_select\n");
-    return -1;  
+    return -1;
   }
 
   YAML::Node root;
@@ -65,7 +70,7 @@ int cirdb_yaml_select(const cirdb_select_req_t *req, cirdb_entry_meta_t *out) {
   auto ents = root["entries"];
   if (!ents || !ents.IsSequence()) {
     LOG_E(HW, "CIRDB YAML: missing or invalid 'entries' in %s\n", req->yaml_path);
-    return -1; 
+    return -1;
   }
 
   bool found = false;
@@ -77,43 +82,45 @@ int cirdb_yaml_select(const cirdb_select_req_t *req, cirdb_entry_meta_t *out) {
     int pair_order = e["pair_order"].as<int>(0);
 
     int model_id = e["model_id"].as<int>(-1);
-    if (req->want_model_id >= 0 && model_id != req->want_model_id) continue;
+    if (req->want_model_id >= 0 && model_id != req->want_model_id)
+      continue;
 
     int n_tx = e["n_tx"].as<int>(0);
     int n_rx = e["n_rx"].as<int>(0);
 
     bool shape_ok = (n_tx == req->want_tx && n_rx == req->want_rx);
     bool shape_swap_ok = req->allow_shape_swap ? (n_tx == req->want_rx && n_rx == req->want_tx) : false;
-    if (!shape_ok && !shape_swap_ok) continue;
+    if (!shape_ok && !shape_swap_ok)
+      continue;
 
     float ds_ns = e["ds_ns"].as<float>(0.0f);
-    float sp    = e["speed_mps"].as<float>(0.0f);
+    float sp = e["speed_mps"].as<float>(0.0f);
 
     double cds = dabs((double)ds_ns - (double)req->want_ds_ns);
     double csp = dabs((double)sp - (double)req->want_speed_mps);
-    double cost = (req->w_ds > 0 ? req->w_ds : 1.0) * cds
-                + (req->w_speed > 0 ? req->w_speed : 0.2) * csp;
+    double cost = (req->w_ds > 0 ? req->w_ds : 1.0) * cds + (req->w_speed > 0 ? req->w_speed : 0.2) * csp;
 
     if (!found || cost < best_cost) {
       best_cost = cost;
       found = true;
 
       best.model_id = model_id;
-      best.n_tx     = n_tx;
-      best.n_rx     = n_rx;
-      best.L        = e["L"].as<int>(0);
-      best.S        = e["S"].as<int>(0);
-      best.fs_hz    = e["fs_hz"].as<double>(0.0);
+      best.n_tx = n_tx;
+      best.n_rx = n_rx;
+      best.L = e["L"].as<int>(0);
+      best.S = e["S"].as<int>(0);
+      best.fs_hz = e["fs_hz"].as<double>(0.0);
       best.snapshot_dt_s = e["snapshot_dt_s"].as<double>(0.0);
-      best.ds_ns    = ds_ns;
-      best.speed_mps= sp;
+      best.ds_ns = ds_ns;
+      best.speed_mps = sp;
       best.pair_order = pair_order;
       best.offset_bytes = e["offset_bytes"].as<uint64_t>(0);
-      best.nbytes   = e["nbytes"].as<uint64_t>(0);
+      best.nbytes = e["nbytes"].as<uint64_t>(0);
     }
   }
 
-  if (!found) return 0;  
+  if (!found)
+    return 0;
   *out = best;
-  return 1; 
+  return 1;
 }

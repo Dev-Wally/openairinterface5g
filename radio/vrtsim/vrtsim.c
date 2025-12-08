@@ -135,11 +135,11 @@ typedef struct {
   char *taps_socket;
   int client_num_rx_antennas;
   /* CIR DB state */
-  int   use_cirdb;
+  int use_cirdb;
   char *cirdb_path;
   char *cirdb_yaml;
   char *cirdb_file;
-  int    cirdb_model_id;
+  int cirdb_model_id;
   double cirdb_ds_ns;
   double cirdb_speed_mps;
 } vrtsim_state_t;
@@ -346,13 +346,14 @@ static int vrtsim_connect(openair0_device *device)
                           device->openair0_cfg[0].tx_num_channels,
                           vrtsim_state->peer_info.num_rx_antennas,
                           &vrtsim_state->channel_desc);
-    }
-    else if (vrtsim_state->use_cirdb) {
+    } else if (vrtsim_state->use_cirdb) {
       const char *yaml_path = NULL;
-      const char *bin_path  = NULL;
+      const char *bin_path = NULL;
 
-      if (vrtsim_state->cirdb_yaml && vrtsim_state->cirdb_yaml[0]) yaml_path = vrtsim_state->cirdb_yaml;
-      if (vrtsim_state->cirdb_file && vrtsim_state->cirdb_file[0]) bin_path  = vrtsim_state->cirdb_file;
+      if (vrtsim_state->cirdb_yaml && vrtsim_state->cirdb_yaml[0])
+        yaml_path = vrtsim_state->cirdb_yaml;
+      if (vrtsim_state->cirdb_file && vrtsim_state->cirdb_file[0])
+        bin_path = vrtsim_state->cirdb_file;
 
       char yaml_buf[PATH_MAX];
       char bin_buf[PATH_MAX];
@@ -360,21 +361,28 @@ static int vrtsim_connect(openair0_device *device)
       if (!yaml_path || !bin_path) {
         const char *base = vrtsim_state->cirdb_path;
         if (base && base[0]) {
-          if (!yaml_path) { snprintf(yaml_buf, sizeof(yaml_buf), "%s/%s", base, "vrtsim.yaml"); yaml_path = yaml_buf; }
-          if (!bin_path)  { snprintf(bin_buf,  sizeof(bin_buf),  "%s/%s", base, "cir_db.bin");  bin_path  = bin_buf;  }
+          if (!yaml_path) {
+            snprintf(yaml_buf, sizeof(yaml_buf), "%s/%s", base, "vrtsim.yaml");
+            yaml_path = yaml_buf;
+          }
+          if (!bin_path) {
+            snprintf(bin_buf, sizeof(bin_buf), "%s/%s", base, "cir_db.bin");
+            bin_path = bin_buf;
+          }
         }
       }
 
       cirdb_select_opts_t sel = (cirdb_select_opts_t){0};
-      sel.yaml_path      = yaml_path;
-      sel.bin_path       = bin_path;
-      sel.want_model_id  = vrtsim_state->cirdb_model_id > 0 ? vrtsim_state->cirdb_model_id : -1;
-      sel.want_ds_ns     = (float)(vrtsim_state->cirdb_ds_ns     > 0.0 ? vrtsim_state->cirdb_ds_ns     : -1.0);
+      sel.yaml_path = yaml_path;
+      sel.bin_path = bin_path;
+      sel.want_model_id = vrtsim_state->cirdb_model_id > 0 ? vrtsim_state->cirdb_model_id : -1;
+      sel.want_ds_ns = (float)(vrtsim_state->cirdb_ds_ns > 0.0 ? vrtsim_state->cirdb_ds_ns : -1.0);
       sel.want_speed_mps = (float)(vrtsim_state->cirdb_speed_mps > 0.0 ? vrtsim_state->cirdb_speed_mps : -1.0);
 
-      LOG_A(HW, "VRTSIM: CIR DB select yaml='%s' bin='%s'\n",
+      LOG_A(HW,
+            "VRTSIM: CIR DB select yaml='%s' bin='%s'\n",
             sel.yaml_path ? sel.yaml_path : "(auto)",
-            sel.bin_path  ? sel.bin_path  : "(auto)");
+            sel.bin_path ? sel.bin_path : "(auto)");
 
       cirdb_connect(0,
                     device->openair0_cfg[0].tx_num_channels,
@@ -382,8 +390,7 @@ static int vrtsim_connect(openair0_device *device)
                     &sel,
                     &vrtsim_state->channel_desc);
       LOG_A(HW, "VRTSIM: channel taps via CIR DB\n");
-    }
-    else {
+    } else {
       load_channel_model(vrtsim_state);
     }
     num_tx_stats = vrtsim_state->peer_info.num_rx_antennas;
