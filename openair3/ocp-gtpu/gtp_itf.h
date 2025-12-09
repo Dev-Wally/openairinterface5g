@@ -118,6 +118,11 @@ typedef struct gtpv1u_gnb_delete_tunnel_req_s gtpv1u_gnb_delete_tunnel_req_t;
                              transport_layer_addr_t remoteAddr,
                              gtpCallback callBack,
                              gtpCallbackSDAP callBackSDAP);
+  int newGtpuUpdateTunnel(instance_t instance,
+                          ue_id_t ue_id,
+                          int pdusession_id,
+                          const uint8_t n_bearers,
+                          const gtpv1u_rb_t *bearers);
 
   void GtpuUpdateTunnelOutgoingAddressAndTeid(instance_t instance,
                                     ue_id_t ue_id,

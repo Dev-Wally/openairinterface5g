@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <map>
 using namespace std;
 
@@ -720,6 +721,45 @@ void GtpuUpdateTunnelOutgoingAddressAndTeid(instance_t instance,
   return;
 }
 
+/** @brief Remove QFI from all bearers where it exists
+ * @param qfi QFI to remove
+ * @param all_rbs Array of all bearers
+ * @param n_rbs Total number of bearers in the array */
+static void gtpu_remove_qfi(uint8_t qfi, gtpv1u_rb_t *all_rbs, uint8_t n_rbs)
+{
+  for (int i = 0; i < n_rbs; i++) {
+    uint8_t *qfi_ptr = std::find(all_rbs[i].qfi, all_rbs[i].qfi + all_rbs[i].n_qfis, qfi);
+    if (qfi_ptr != all_rbs[i].qfi + all_rbs[i].n_qfis) {
+      // Swap with last element (order doesn't matter for QFI arrays)
+      *qfi_ptr = all_rbs[i].qfi[all_rbs[i].n_qfis - 1];
+      all_rbs[i].n_qfis--;
+    }
+  }
+}
+
+/** @brief Add QFIs from source bearer to destination bearer with de-duplication
+ * @param dst Destination bearer (modified in place)
+ * @param src Source bearer (read-only)
+ * @return Number of QFIs added */
+static uint8_t gtpu_add_qfi(gtpv1u_rb_t *dst, const gtpv1u_rb_t *src)
+{
+  uint8_t added = 0;
+  for (int k = 0; k < src->n_qfis; k++) {
+    uint8_t qfi = src->qfi[k];
+
+    // Check if QFI already exists in destination (skip if already there)
+    if (std::find(dst->qfi, dst->qfi + dst->n_qfis, qfi) != dst->qfi + dst->n_qfis) {
+      continue; // Already in destination, skip
+    }
+
+    // Add QFI to destination bearer
+    DevAssert(dst->n_qfis < MAX_QOS_FLOWS);
+    dst->qfi[dst->n_qfis++] = qfi;
+    added++;
+  }
+  return added;
+}
+
 /** @brief Compute total number of QFIs across all bearers
  * @param rbs Array of bearer structures
  * @param n_rbs Number of bearers in the array
@@ -835,6 +875,79 @@ teid_t newGtpuCreateTunnel(instance_t instance,
         inet_ntop(AF_INET6, &sa6->sin6_addr, ip6, INET6_ADDRSTRLEN),
         ntohs(sa4->sin_port));
   return incoming_teid;
+}
+
+/** @brief Update bearer-to-QFI mappings for an existing N3-U tunnel (no TEID change)
+ * Finds the tunnel by UE ID and PDU session ID and replaces the rbs[] mapping.
+ * Keeps existing TEIDs and sockets intact.
+ * @return 0 on success, GTPNOK on failure */
+int newGtpuUpdateTunnel(instance_t instance, ue_id_t ue_id, int pdusession_id, const uint8_t n_bearers, const gtpv1u_rb_t *bearers)
+{
+  pthread_mutex_lock(&globGtp.gtp_lock);
+  getInstRetInt(compatInst(instance));
+  (void)inst; // unused-variable from getInstRetInt macro
+
+  // Find existing N3 tunnel entry by UE and PDU session ID
+  auto it = globGtp.te2ue_mapping.end();
+  for (auto iter = globGtp.te2ue_mapping.begin(); iter != globGtp.te2ue_mapping.end(); ++iter) {
+    if (iter->second.ue_id == ue_id && iter->second.pdusession_id == pdusession_id && iter->second.n_rbs > 0) {
+      it = iter;
+      break;
+    }
+  }
+  if (it == globGtp.te2ue_mapping.end()) {
+    LOG_E(GTPU, "[%ld] N3 update failed: no tunnel found for ue=%ld pdusession_id=%d\n", instance, ue_id, pdusession_id);
+    pthread_mutex_unlock(&globGtp.gtp_lock);
+    return GTPNOK;
+  }
+
+  ueidData_t &uedata = it->second;
+  uint8_t total_qfis = 0;
+
+  // Merge new bearer/QFI mappings into existing tunnel mappings
+  for (int i = 0; i < n_bearers; i++) {
+    const gtpv1u_rb_t *new_rb = &bearers[i];
+
+    // Find existing bearer by DRB ID
+    auto existing_it =
+        std::find_if(uedata.rbs, uedata.rbs + uedata.n_rbs, [new_rb](const gtpv1u_rb_t &rb) { return rb.rb_id == new_rb->rb_id; });
+
+    // Remove QFIs from all bearers to ensure one-to-one mapping
+    for (int k = 0; k < new_rb->n_qfis; k++) {
+      gtpu_remove_qfi(new_rb->qfi[k], uedata.rbs, uedata.n_rbs);
+    }
+
+    gtpv1u_rb_t *target_rb;
+    if (existing_it != uedata.rbs + uedata.n_rbs) {
+      // Use existing bearer
+      target_rb = &*existing_it;
+    } else {
+      // Prepare new bearer entry
+      DevAssert(uedata.n_rbs <= NR_GTPV1U_MAX_BEARERS_PER_UE);
+      DevAssert(uedata.rbs[uedata.n_rbs].n_qfis <= MAX_QOS_FLOWS);
+      target_rb = &uedata.rbs[uedata.n_rbs++];
+      target_rb->rb_id = new_rb->rb_id;
+      target_rb->n_qfis = 0;
+    }
+
+    // Add QFIs to target bearer (with de-duplication)
+    gtpu_add_qfi(target_rb, new_rb);
+  }
+
+  // Recompute total_qfis after merge to enforce limits
+  total_qfis = gtpu_compute_total_qfis(uedata.rbs, uedata.n_rbs);
+  DevAssert(total_qfis <= MAX_QOS_FLOWS);
+
+  LOG_I(GTPU,
+        "[%ld] N3 update: ue=%ld pdusession_id=%d updated %d bearers (total_qfis=%d)\n",
+        instance,
+        ue_id,
+        pdusession_id,
+        n_bearers,
+        total_qfis);
+
+  pthread_mutex_unlock(&globGtp.gtp_lock);
+  return 0;
 }
 
 int gtpv1u_create_s1u_tunnel(instance_t instance,

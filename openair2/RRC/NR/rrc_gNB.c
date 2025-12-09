@@ -897,32 +897,6 @@ static void rrc_gNB_generate_dedicatedRRCReconfiguration(gNB_RRC_INST *rrc, gNB_
   free_byte_array(msg);
 }
 
-void rrc_gNB_modify_dedicatedRRCReconfiguration(gNB_RRC_INST *rrc, gNB_RRC_UE_t *ue_p)
-{
-  nr_rrc_reconfig_param_t params = get_RRCReconfiguration_params(rrc, ue_p, 0, false);
-  ue_p->xids[params.transaction_id] = RRC_PDUSESSION_MODIFY;
-
-  FOR_EACH_SEQ_ARR(rrc_pdu_session_param_t *, item, &ue_p->pduSessions) {
-    item->xid = params.transaction_id;
-    // bypass the new and already configured pdu sessions
-    if (item->status != PDU_SESSION_STATUS_TOMODIFY) {
-      continue;
-    }
-  }
-
-  byte_array_t msg = do_RRCReconfiguration(&params);
-  if (msg.len <= 0) {
-    LOG_E(NR_RRC, "UE %d: Failed to generate RRCReconfiguration\n", ue_p->rrc_ue_id);
-    return;
-  }
-  LOG_DUMPMSG(NR_RRC, DEBUG_RRC, msg.buf, msg.len, "[MSG] RRC Reconfiguration\n");
-  LOG_I(NR_RRC, "UE %d: Generate RRCReconfiguration (bytes %ld, xid %d)\n", ue_p->rrc_ue_id, msg.len, params.transaction_id);
-  const uint32_t msg_id = NR_DL_DCCH_MessageType__c1_PR_rrcReconfiguration;
-  nr_rrc_transfer_protected_rrc_message(rrc, ue_p, DL_SCH_LCID_DCCH, msg_id, msg.buf, msg.len);
-  free_RRCReconfiguration_params(params);
-  free_byte_array(msg);
-}
-
 static void fill_security_info(gNB_RRC_INST *rrc, gNB_RRC_UE_t *UE, security_information_t *secInfo)
 {
   secInfo->cipheringAlgorithm = rrc->security.do_drb_ciphering ? UE->ciphering_algorithm : 0;
@@ -2529,6 +2503,7 @@ static void rrc_CU_process_ue_context_modification_response(MessageDef *msg_p, i
         LOG_I(RRC, "UE %04x replacing existing CellGroupConfig with new one received from DU\n", UE->rnti);
       }
       UE->masterCellGroup = cellGroupConfig;
+      LOG_I(NR_RRC, "UE %d: new CellGroupConfig received from DU, triggering reconfiguration after UE Context Modification\n", UE->rrc_ue_id);
       rrc_gNB_generate_dedicatedRRCReconfiguration(rrc, UE);
     } else {
       LOG_W(NR_RRC, "hack: UE %d: ignore empty CellGroupConfig in UEContextModificationResponse\n", UE->rrc_ue_id);
@@ -2832,6 +2807,25 @@ static int fill_drb_to_be_setup_from_e1_resp(const gNB_RRC_INST *rrc,
   return nb_drb;
 }
 
+/* \brief fills a list of DRBs to be setup from a number of PDU sessions in E1
+ * bearer modification response (similar to fill_drb_to_be_setup_from_e1_resp) */
+static int fill_drb_to_be_setup_from_e1_modif_resp(const gNB_RRC_INST *rrc,
+                                                   gNB_RRC_UE_t *UE,
+                                                   const pdu_session_modif_t *pduSessionMod,
+                                                   int numPduSessionMod,
+                                                   f1ap_drb_to_setup_t drbs[32])
+{
+  int nb_drb = 0;
+  for (int p = 0; p < numPduSessionMod; ++p) {
+    const pdu_session_modif_t *session = &pduSessionMod[p];
+    rrc_pdu_session_param_t *pdu = find_pduSession(&UE->pduSessions, session->id);
+    DevAssert(pdu);
+    nb_drb += fill_f1_drbs_from_e1(rrc, UE, pdu, session->DRBnGRanSetupList, session->numDRBSetup, drbs);
+  }
+  DevAssert(nb_drb < MAX_DRBS_PER_UE);
+  return nb_drb;
+}
+
 /** @brief Common helper to send F1 UE Context Modification Request with DRBs to setup
  * This function handles the common logic for both setup and modify flows */
 static void rrc_send_f1_ue_context_modification_request(const gNB_RRC_INST *rrc,
@@ -2972,20 +2966,55 @@ void rrc_gNB_process_e1_bearer_context_modif_resp(const e1ap_bearer_modif_resp_t
   f1ap_drb_to_release_t f1_drbs_rel[MAX_DRBS_PER_UE] = {0};
   int n_f1_drbs_rel = 0;
   e1_pdcp_status_info_t pdcp_status[MAX_DRBS_PER_UE] = {0};
+  bool has_new_drbs = false;
   for (int i = 0; i < resp->numPDUSessionsMod; ++i) {
     const pdu_session_modif_t *pdu = &resp->pduSessionMod[i];
-    LOG_I(RRC, "UE %d: PDU session ID %ld modified %d bearers\n", resp->gNB_cu_cp_ue_id, pdu->id, pdu->numDRBModified);
-    for (int  j = 0; j < pdu->numDRBModified; j++) {
-      // Trigger UL RAN Status Transfer
-      if (pdu->DRBnGRanModList[j].pdcp_status) {
-        DevAssert(n_drb_mod < MAX_DRBS_PER_UE);
-        drb_ids[n_drb_mod] = pdu->DRBnGRanModList[j].id;
-        pdcp_status[n_drb_mod++] = *pdu->DRBnGRanModList[j].pdcp_status;
-      }
-    }
-    // Collect DRBs to release for PDU sessions marked for release
+    LOG_I(RRC, "UE %d: PDU session ID %ld modified %d bearers, setup %d bearers\n", resp->gNB_cu_cp_ue_id, pdu->id, pdu->numDRBModified, pdu->numDRBSetup);
     rrc_pdu_session_param_t *pdu_session = find_pduSession(&ue->pduSessions, pdu->id);
-    if (pdu_session && pdu_session->status == PDU_SESSION_STATUS_TORELEASE) {
+    if (!pdu_session) {
+      LOG_W(RRC, "UE %d: PDU session ID %ld not found\n", resp->gNB_cu_cp_ue_id, pdu->id);
+      continue;
+    }
+    if (pdu_session->status <= PDU_SESSION_STATUS_TOMODIFY) {
+      // Process DRBs to setup
+      for (int j = 0; j < pdu->numDRBSetup; j++) {
+        const DRB_nGRAN_setup_t *drb_config = &pdu->DRBnGRanSetupList[j];
+        drb_t *rrc_drb = get_drb(&ue->drbs, drb_config->id);
+        if (!rrc_drb) {
+          LOG_E(NR_RRC, "E1: DRB %ld not found for PDU session %ld\n", drb_config->id, pdu->id);
+          continue;
+        }
+        has_new_drbs = true;
+        LOG_D(NR_RRC, "UE %d: Bearer Context Modification Response: Processing DRB %ld to setup\n", ue->rrc_ue_id, drb_config->id);
+        // Save F1-U tunnel info (same as during PDU session establishment in setup handler)
+        AssertFatal(drb_config->numUpParam <= 1, "can only up to one UP param\n");
+        if (drb_config->numUpParam > 0) {
+          const UP_TL_information_t *tl_info = &drb_config->UpParamList[0].tl_info;
+          rrc_drb->cuup_tunnel_config = f1u_gtp_update(tl_info->teId, tl_info->tlAddress);
+          LOG_I(NR_RRC,
+                "UE %d: DRB %ld - saved CU-UP tunnel info (TEID=0x%x, addr=%x)\n",
+                ue->rrc_ue_id,
+                drb_config->id,
+                tl_info->teId,
+                tl_info->tlAddress);
+        } else {
+          LOG_W(NR_RRC,
+                "UE %d: DRB %ld - numUpParam=0 but F1 is active! This should not happen. F1-U tunnel was not created in CU-UP.\n",
+                ue->rrc_ue_id,
+                drb_config->id);
+        }
+      }
+      // Process DRBs to modify
+      for (int j = 0; j < pdu->numDRBModified; j++) {
+        // Trigger UL RAN Status Transfer
+        if (pdu->DRBnGRanModList[j].pdcp_status) {
+          DevAssert(n_drb_mod < MAX_DRBS_PER_UE);
+          drb_ids[n_drb_mod] = pdu->DRBnGRanModList[j].id;
+          pdcp_status[n_drb_mod++] = *pdu->DRBnGRanModList[j].pdcp_status;
+        }
+      }
+      // Collect DRBs to release for PDU sessions marked for release
+    } else if (pdu_session->status == PDU_SESSION_STATUS_TORELEASE) {
       FOR_EACH_SEQ_ARR(drb_t *, drb, &ue->drbs) {
         if (drb->pdusession_id == pdu->id) {
           DevAssert(n_f1_drbs_rel < MAX_DRBS_PER_UE);
@@ -3005,10 +3034,13 @@ void rrc_gNB_process_e1_bearer_context_modif_resp(const e1ap_bearer_modif_resp_t
   }
 
   // F1 UE Context Modification Request (in case of new DRBs or DRBs to release)
-  if (n_f1_drbs_rel > 0) {
+  if (has_new_drbs || n_f1_drbs_rel > 0) {
     if (ue->f1_ue_context_active) {
-      // Send F1 UE Context Modification Request with DRBs to release
-      rrc_send_f1_ue_context_modification_request(rrc, ue, 0 /* no DRBs to setup */, NULL, n_f1_drbs_rel, f1_drbs_rel);
+      // Fill DRBs to setup from E1 modify response using helper function
+      f1ap_drb_to_setup_t f1_drbs[E1AP_MAX_NUM_DRBS] = {0};
+      int n_f1_drbs = fill_drb_to_be_setup_from_e1_modif_resp(rrc, ue, resp->pduSessionMod, resp->numPDUSessionsMod, f1_drbs);
+      // Send F1 UE Context Modification Request with DRBs to setup and release
+      rrc_send_f1_ue_context_modification_request(rrc, ue, n_f1_drbs, f1_drbs, n_f1_drbs_rel, f1_drbs_rel);
     } else {
       LOG_W(NR_RRC, "UE %d has DRB(s) to be set up or released but F1 UE context is not active\n", ue->rrc_ue_id);
     }

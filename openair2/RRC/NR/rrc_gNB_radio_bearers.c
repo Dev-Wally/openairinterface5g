@@ -529,6 +529,50 @@ int nr_rrc_find_suitable_drb_for_qos(gNB_RRC_UE_t *UE,
   return -1; // No suitable existing DRB found
 }
 
+/** @brief Find or create a DRB for a QoS flow and assign it
+ *  @param rrc RRC instance
+ *  @param UE UE context
+ *  @param session PDU session containing the QoS flow
+ *  @param qos QoS flow to assign DRB to (must already be in session->qos)
+ *  @return true if a new DRB was created, false if existing DRB was reused
+ *  @note qos->drb_id contains the assigned DRB ID */
+bool nr_rrc_assign_drb_to_qos_flow(gNB_RRC_INST *rrc, gNB_RRC_UE_t *UE, const pdusession_t *session, nr_rrc_qos_t *qos)
+{
+  DevAssert(rrc);
+  DevAssert(UE);
+  DevAssert(session);
+  DevAssert(qos);
+
+  // First, try to find an existing suitable DRB
+  int drb_id = nr_rrc_find_suitable_drb_for_qos(UE, session->pdusession_id, &qos->qos, &session->qos);
+
+  // If no suitable existing DRB found, create a new one
+  bool is_new_drb = false;
+  if (drb_id == -1) {
+    // Create a new DRB
+    drb_t *rrc_drb = nr_rrc_add_drb(&UE->drbs, session->pdusession_id, &rrc->pdcp_config);
+    DevAssert(rrc_drb);
+    // Store the assigned DRB ID
+    drb_id = rrc_drb->drb_id;
+    is_new_drb = true;
+    LOG_I(NR_RRC, "UE %d: created new DRB %d for QFI %d (5QI %u)\n", UE->rrc_ue_id, drb_id, qos->qos.qfi, qos->qos.fiveQI);
+  }
+
+  // Assign the DRB ID to the QoS flow
+  DevAssert(drb_id > 0 && drb_id <= MAX_DRBS_PER_UE);
+  qos->drb_id = drb_id;
+
+  LOG_I(NR_RRC,
+        "UE %d: assigned DRB %d to QFI %d (5QI %u) in PDU session %d\n",
+        UE->rrc_ue_id,
+        drb_id,
+        qos->qos.qfi,
+        qos->qos.fiveQI,
+        session->pdusession_id);
+
+  return is_new_drb;
+}
+
 /** @brief Add PDU Sessions and DRBs to UE context list. For each QoS flow in the setup list, adds a DRB */
 void nr_rrc_add_bearers(gNB_RRC_INST *rrc, gNB_RRC_UE_t *UE, int n, pdusession_t *sessions)
 {
@@ -544,41 +588,11 @@ void nr_rrc_add_bearers(gNB_RRC_INST *rrc, gNB_RRC_UE_t *UE, int n, pdusession_t
 
     // Intelligent QoS to DRB mapping based on 3GPP TS 23.501
     FOR_EACH_SEQ_ARR(nr_rrc_qos_t *, qos, &session->qos) {
-      // First, try to find an existing suitable DRB
-      int drb_id = nr_rrc_find_suitable_drb_for_qos(UE, session->pdusession_id, &qos->qos, &session->qos);
-
-      // If no suitable existing DRB found, create a new one
-      if (drb_id == -1) {
-        // Create a new DRB
-        drb_t *rrc_drb = nr_rrc_add_drb(&UE->drbs, session->pdusession_id, &rrc->pdcp_config);
-        if (!rrc_drb) {
-          LOG_E(NR_RRC,
-                "UE %d: failed to create DRB for PDU session ID %d, QFI %d\n",
-                UE->rrc_ue_id,
-                session->pdusession_id,
-                qos->qos.qfi);
-          continue;
-        }
-        // Store the assigned DRB ID
-        drb_id = rrc_drb->drb_id;
-        LOG_I(NR_RRC, "UE %d: created new DRB %d for QFI %d (5QI %u)\n", UE->rrc_ue_id, drb_id, qos->qos.qfi, qos->qos.fiveQI);
-      }
-
-      // Assign the DRB ID to the QoS flow
-      DevAssert(drb_id > 0 && drb_id <= MAX_DRBS_PER_UE);
-      qos->drb_id = drb_id;
+      nr_rrc_assign_drb_to_qos_flow(rrc, UE, session, qos);
 
       /* Set default DRB to the first one added in current PDU Session */
       if (!sessions[i].sdap_config.default_drb)
-        sessions[i].sdap_config.default_drb = drb_id;
-
-      LOG_I(NR_RRC,
-            "UE %d: assigned DRB %d to QFI %d (5QI %u) in PDU session %d\n",
-            UE->rrc_ue_id,
-            drb_id,
-            qos->qos.qfi,
-            qos->qos.fiveQI,
-            session->pdusession_id);
+        sessions[i].sdap_config.default_drb = qos->drb_id;
     }
   }
 }
