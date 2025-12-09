@@ -39,6 +39,7 @@
 #include "NR_CG-ConfigInfo.h"
 #include "NR_RRCReconfiguration.h"
 #include "RRC/NR/MESSAGES/asn1_msg.h"
+#include "f1ap_messages_types.h"
 
 #define SRB1 1
 #define SRB2 2
@@ -123,5 +124,12 @@ NR_DRB_ToAddModList_t *createDRBlist(gNB_RRC_UE_t *ue, bool reestablish, bool do
 void activate_srb(gNB_RRC_UE_t *UE, int srb_id);
 void e1_notify_pdcp_status(gNB_RRC_INST *rrc, gNB_RRC_UE_t *UE, const ngap_drb_status_t *drb_status);
 void init_delayed_action(delayed_action_state_t *delayed_action);
+
+/** @brief Fill F1 DRB to be setup */
+f1ap_drb_to_setup_t fill_f1_drb_to_be_setup(const gNB_RRC_INST *rrc,
+                                            const drb_t *rrc_drb,
+                                            rrc_pdu_session_param_t *pdu,
+                                            const uint8_t *qfis,
+                                            int num_qfis);
 
 #endif
