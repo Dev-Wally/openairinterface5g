@@ -3514,13 +3514,19 @@ void rrc_ue_generate_measurementReport(rrcPerNB_t *rrc, instance_t ue_id, int me
   int neighbor_rsrp_dBm =
       params->rs_type == NR_NR_RS_Type_ssb ? l3m->neighboring_cell[0].ss_rsrp_dBm.val : l3m->neighboring_cell[0].csi_rsrp_dBm.val;
   int neighbor_rsrp_index = get_rsrp_index(neighbor_rsrp_dBm);
+  bool neighbor_valid = params->neighbor_cell_valid;
+  // For first periodical report, check if neighbor cell measurement is actually available
+  if (params->trigger_quantity == 0 && params->reports_sent == 0) {
+    neighbor_valid = (params->rs_type == NR_NR_RS_Type_ssb) ? l3m->neighboring_cell[0].ss_rsrp_dBm.init
+                                                            : l3m->neighboring_cell[0].csi_rsrp_dBm.init;
+  }
   uint8_t size = do_nrMeasurementReport_SA(meas_id,
                                            params->trigger_quantity,
                                            params->report_rsrp,
                                            params->rs_type,
                                            l3m->serving_cell.Nid_cell,
                                            rsrp_index,
-                                           params->neighbor_cell_valid,
+                                           neighbor_valid,
                                            l3m->neighboring_cell[0].Nid_cell,
                                            neighbor_rsrp_index,
                                            buffer,
