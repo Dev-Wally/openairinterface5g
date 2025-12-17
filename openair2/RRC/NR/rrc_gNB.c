@@ -859,25 +859,35 @@ static void rrc_gNB_generate_dedicatedRRCReconfiguration(gNB_RRC_INST *rrc, gNB_
 {
   /* do not re-establish PDCP for any bearer */
   nr_rrc_reconfig_param_t params = get_RRCReconfiguration_params(rrc, ue_p, 0, false);
+  rrc_action_t action = RRC_ACTION_NONE;
   FOR_EACH_SEQ_ARR(rrc_pdu_session_param_t *, item, &ue_p->pduSessions) {
-    if (item->status == PDU_SESSION_STATUS_NEW) {
-      item->status = PDU_SESSION_STATUS_DONE;
-      continue;
+    if (item->status == PDU_SESSION_STATUS_TOMODIFY) {
+      LOG_I(NR_RRC, "PDU Session Modify: status to TOMODIFY for PDU Session %d \n", item->param.pdusession_id);
+      action = RRC_PDUSESSION_MODIFY;
+    } else if (item->status == PDU_SESSION_STATUS_NEW) {
+      LOG_I(NR_RRC, "PDU Session New: status to ESTABLISH for PDU Session %d \n", item->param.pdusession_id);
+      action = RRC_PDUSESSION_ESTABLISH;
+    } else if (item->status == PDU_SESSION_STATUS_TORELEASE) {
+      DevAssert(params.n_drb_rel > 0);
+      LOG_I(NR_RRC, "PDU Session Release: setting PDU Session status to TORELEASE for PDU Session %d \n", item->param.pdusession_id);
+      action = RRC_PDUSESSION_RELEASE;
+    } else {
+      LOG_W(NR_RRC, "PDU Session Modify: unexpected PDU Session status %d for PDU Session %d \n ", item->status, item->param.pdusession_id);
     }
     // Set xid for all PDU sessions
     item->xid = params.transaction_id;
   }
 
   // Set xid for RRC transaction
-  ue_p->xids[params.transaction_id] = params.n_drb_rel > 0 ? RRC_PDUSESSION_RELEASE : RRC_PDUSESSION_ESTABLISH;
+  ue_p->xids[params.transaction_id] = action;
 
   byte_array_t msg = rrc_gNB_encode_RRCReconfiguration(rrc, ue_p, params);
   if (msg.len <= 0) {
     LOG_E(NR_RRC, "UE %d: Failed to generate RRCReconfiguration\n", ue_p->rrc_ue_id);
     return;
   }
-
-  LOG_UE_DL_EVENT(ue_p, "Generate RRCReconfiguration (bytes %ld, xid %d)\n", msg.len, params.transaction_id);
+  LOG_DUMPMSG(NR_RRC, DEBUG_RRC, msg.buf, msg.len, "[MSG] RRC Reconfiguration\n");
+  LOG_I(NR_RRC, "UE %d: Generate RRCReconfiguration (bytes %ld, xid %d)\n", ue_p->rrc_ue_id, msg.len, params.transaction_id);
   const uint32_t msg_id = NR_DL_DCCH_MessageType__c1_PR_rrcReconfiguration;
   nr_rrc_transfer_protected_rrc_message(rrc, ue_p, DL_SCH_LCID_DCCH, msg_id, msg.buf, msg.len);
   free_RRCReconfiguration_params(params);
@@ -892,16 +902,9 @@ void rrc_gNB_modify_dedicatedRRCReconfiguration(gNB_RRC_INST *rrc, gNB_RRC_UE_t 
 
   FOR_EACH_SEQ_ARR(rrc_pdu_session_param_t *, item, &ue_p->pduSessions) {
     pdusession_t *session = &item->param;
+    item->xid = params.transaction_id;
     // bypass the new and already configured pdu sessions
-    if (item->status >= PDU_SESSION_STATUS_DONE) {
-      item->xid = params.transaction_id;
-      continue;
-    }
-
-    if (item->cause.type != NGAP_CAUSE_NOTHING) {
-      // set xid of failure pdu session
-      item->xid = params.transaction_id;
-      item->status = PDU_SESSION_STATUS_FAILED;
+    if (item->status != PDU_SESSION_STATUS_TOMODIFY) {
       continue;
     }
 
@@ -930,8 +933,6 @@ void rrc_gNB_modify_dedicatedRRCReconfiguration(gNB_RRC_INST *rrc, gNB_RRC_UE_t 
       }
       LOG_I(NR_RRC, "PDU Session ID %d, QOS flow %d, 5QI %ld \n", session->pdusession_id, qos_flow_index, qos->qos.fiveQI);
     }
-    item->status = PDU_SESSION_STATUS_DONE;
-    item->xid = params.transaction_id;
   }
 
   byte_array_t msg = do_RRCReconfiguration(&params);
@@ -940,7 +941,7 @@ void rrc_gNB_modify_dedicatedRRCReconfiguration(gNB_RRC_INST *rrc, gNB_RRC_UE_t 
     return;
   }
   LOG_DUMPMSG(NR_RRC, DEBUG_RRC, msg.buf, msg.len, "[MSG] RRC Reconfiguration\n");
-  LOG_I(NR_RRC, "UE %d: Generate RRCReconfiguration (bytes %ld)\n", ue_p->rrc_ue_id, msg.len);
+  LOG_I(NR_RRC, "UE %d: Generate RRCReconfiguration (bytes %ld, xid %d)\n", ue_p->rrc_ue_id, msg.len, params.transaction_id);
   const uint32_t msg_id = NR_DL_DCCH_MessageType__c1_PR_rrcReconfiguration;
   nr_rrc_transfer_protected_rrc_message(rrc, ue_p, DL_SCH_LCID_DCCH, msg_id, msg.buf, msg.len);
   free_RRCReconfiguration_params(params);
@@ -3059,9 +3060,7 @@ static const char *get_pdusession_status_text(pdu_session_status_t status)
 {
   switch (status) {
     case PDU_SESSION_STATUS_NEW: return "new";
-    case PDU_SESSION_STATUS_DONE: return "done";
     case PDU_SESSION_STATUS_ESTABLISHED: return "established";
-    case PDU_SESSION_STATUS_REESTABLISHED: return "reestablished";
     case PDU_SESSION_STATUS_TOMODIFY: return "to-modify";
     case PDU_SESSION_STATUS_FAILED: return "failed";
     case PDU_SESSION_STATUS_TORELEASE: return "to-release";
