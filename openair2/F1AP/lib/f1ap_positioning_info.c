@@ -6031,8 +6031,8 @@ void free_positioning_measurement_report(f1ap_positioning_measurement_report_t *
         if (measuredResultsValue->choice.uL_AngleOfArrival.zenithAoA) {
           free(measuredResultsValue->choice.uL_AngleOfArrival.zenithAoA);
         }
-        if (measuredResultsValue->choice.uL_AngleOfArrival.angleCoordinateSystem) {
-          free(measuredResultsValue->choice.uL_AngleOfArrival.angleCoordinateSystem);
+        if (measuredResultsValue->choice.uL_AngleOfArrival.lCS_to_GCS_TranslationAoA) {
+          free(measuredResultsValue->choice.uL_AngleOfArrival.lCS_to_GCS_TranslationAoA);
         }
       }
     }
@@ -6300,4 +6300,234 @@ bool eq_positioning_measurement_failure_indication(const f1ap_positioning_measur
 void free_positioning_measurement_failure_indication(f1ap_positioning_measurement_failure_indication_t *msg)
 {
   // nothing to free
+}
+
+/**
+ * @brief Encode F1 positioning measurement update to ASN.1
+ */
+F1AP_F1AP_PDU_t *encode_positioning_measurement_update(const f1ap_positioning_measurement_update_t *msg)
+{
+  F1AP_F1AP_PDU_t *pdu = calloc_or_fail(1, sizeof(*pdu));
+
+  /* Message Type */
+  pdu->present = F1AP_F1AP_PDU_PR_initiatingMessage;
+  asn1cCalloc(pdu->choice.initiatingMessage, tmp);
+  tmp->procedureCode = F1AP_ProcedureCode_id_PositioningMeasurementUpdate;
+  tmp->criticality = F1AP_Criticality_ignore;
+  tmp->value.present = F1AP_InitiatingMessage__value_PR_PositioningMeasurementUpdate;
+  F1AP_PositioningMeasurementUpdate_t *out = &tmp->value.choice.PositioningMeasurementUpdate;
+
+  /* mandatory : TransactionID */
+  asn1cSequenceAdd(out->protocolIEs.list, F1AP_PositioningMeasurementUpdateIEs_t, ie1);
+  ie1->id = F1AP_ProtocolIE_ID_id_TransactionID;
+  ie1->criticality = F1AP_Criticality_reject;
+  ie1->value.present = F1AP_PositioningMeasurementUpdateIEs__value_PR_TransactionID;
+  ie1->value.choice.TransactionID = msg->transaction_id;
+
+  /* mandatory : LMF_MeasurementID */
+  asn1cSequenceAdd(out->protocolIEs.list, F1AP_PositioningMeasurementUpdateIEs_t, ie2);
+  ie2->id = F1AP_ProtocolIE_ID_id_LMF_MeasurementID;
+  ie2->criticality = F1AP_Criticality_reject;
+  ie2->value.present = F1AP_PositioningMeasurementUpdateIEs__value_PR_LMF_MeasurementID;
+  ie2->value.choice.LMF_MeasurementID = msg->lmf_measurement_id;
+
+  /* mandatory : RAN_MeasurementID */
+  asn1cSequenceAdd(out->protocolIEs.list, F1AP_PositioningMeasurementUpdateIEs_t, ie3);
+  ie3->id = F1AP_ProtocolIE_ID_id_RAN_MeasurementID;
+  ie3->criticality = F1AP_Criticality_reject;
+  ie3->value.present = F1AP_PositioningMeasurementUpdateIEs__value_PR_RAN_MeasurementID;
+  ie3->value.choice.RAN_MeasurementID = msg->ran_measurement_id;
+
+  /* optional: SRS Configuration */
+  if (msg->srs_configuration) {
+    asn1cSequenceAdd(out->protocolIEs.list, F1AP_PositioningMeasurementUpdateIEs_t, ie4);
+    ie4->id = F1AP_ProtocolIE_ID_id_SRSConfiguration;
+    ie4->criticality = F1AP_Criticality_ignore;
+    ie4->value.present = F1AP_PositioningMeasurementUpdateIEs__value_PR_SRSConfiguration;
+
+    uint32_t srs_carrier_list_len = msg->srs_configuration->srs_carrier_list.srs_carrier_list_length;
+    for (int i = 0; i < srs_carrier_list_len; i++) {
+      asn1cSequenceAdd(ie4->value.choice.SRSConfiguration.sRSCarrier_List.list,
+                       F1AP_SRSCarrier_List_Item_t,
+                       f1_srs_carrier_list_item);
+      f1ap_srs_carrier_list_item_t *srs_carrier_list_item = &msg->srs_configuration->srs_carrier_list.srs_carrier_list_item[i];
+      encode_srs_carrier_list(f1_srs_carrier_list_item, srs_carrier_list_item);
+    }
+  }
+
+  return pdu;
+}
+
+/**
+ * @brief Decode F1 Positioning Measurement Update
+ */
+bool decode_positioning_measurement_update(const F1AP_F1AP_PDU_t *pdu, f1ap_positioning_measurement_update_t *out)
+{
+  DevAssert(out != NULL);
+  memset(out, 0, sizeof(*out));
+
+  F1AP_PositioningMeasurementUpdate_t *in = &pdu->choice.initiatingMessage->value.choice.PositioningMeasurementUpdate;
+  F1AP_PositioningMeasurementUpdateIEs_t *ie;
+
+  F1AP_LIB_FIND_IE(F1AP_PositioningMeasurementUpdateIEs_t, ie, &in->protocolIEs.list, F1AP_ProtocolIE_ID_id_TransactionID, true);
+  F1AP_LIB_FIND_IE(F1AP_PositioningMeasurementUpdateIEs_t,
+                   ie,
+                   &in->protocolIEs.list,
+                   F1AP_ProtocolIE_ID_id_LMF_MeasurementID,
+                   true);
+  F1AP_LIB_FIND_IE(F1AP_PositioningMeasurementUpdateIEs_t,
+                   ie,
+                   &in->protocolIEs.list,
+                   F1AP_ProtocolIE_ID_id_RAN_MeasurementID,
+                   true);
+  F1AP_LIB_FIND_IE(F1AP_PositioningMeasurementUpdateIEs_t,
+                   ie,
+                   &in->protocolIEs.list,
+                   F1AP_ProtocolIE_ID_id_SRSConfiguration,
+                   false);
+
+  for (int i = 0; i < in->protocolIEs.list.count; ++i) {
+    ie = in->protocolIEs.list.array[i];
+    AssertError(ie != NULL, return false, "in->protocolIEs.list.array[i] is NULL");
+    switch (ie->id) {
+      case F1AP_ProtocolIE_ID_id_TransactionID:
+        _F1_EQ_CHECK_INT(ie->value.present, F1AP_PositioningMeasurementUpdateIEs__value_PR_TransactionID);
+        out->transaction_id = ie->value.choice.TransactionID;
+        break;
+      case F1AP_ProtocolIE_ID_id_LMF_MeasurementID:
+        _F1_EQ_CHECK_INT(ie->value.present, F1AP_PositioningMeasurementUpdateIEs__value_PR_LMF_MeasurementID);
+        out->lmf_measurement_id = ie->value.choice.LMF_MeasurementID;
+        break;
+      case F1AP_ProtocolIE_ID_id_RAN_MeasurementID:
+        _F1_EQ_CHECK_INT(ie->value.present, F1AP_PositioningMeasurementUpdateIEs__value_PR_RAN_MeasurementID);
+        out->ran_measurement_id = ie->value.choice.RAN_MeasurementID;
+        break;
+      case F1AP_ProtocolIE_ID_id_SRSConfiguration:
+        _F1_EQ_CHECK_INT(ie->value.present, F1AP_PositioningMeasurementUpdateIEs__value_PR_SRSConfiguration);
+        out->srs_configuration = calloc_or_fail(1, sizeof(*out->srs_configuration));
+        uint32_t srs_carrier_list_len = ie->value.choice.SRSConfiguration.sRSCarrier_List.list.count;
+        AssertError(srs_carrier_list_len > 0, return false, "at least 1 SRS carrier list must be present");
+        out->srs_configuration->srs_carrier_list.srs_carrier_list_length = srs_carrier_list_len;
+        out->srs_configuration->srs_carrier_list.srs_carrier_list_item =
+            calloc_or_fail(srs_carrier_list_len, sizeof(*out->srs_configuration->srs_carrier_list.srs_carrier_list_item));
+        for (int i = 0; i < srs_carrier_list_len; i++) {
+          F1AP_SRSCarrier_List_Item_t *f1_srs_carrier_list_item = ie->value.choice.SRSConfiguration.sRSCarrier_List.list.array[i];
+          f1ap_srs_carrier_list_item_t *srs_carrier_list_item = &out->srs_configuration->srs_carrier_list.srs_carrier_list_item[i];
+          decode_srs_carrier_list(f1_srs_carrier_list_item, srs_carrier_list_item);
+        }
+        break;
+      default:
+        PRINT_ERROR("F1AP_ProtocolIE_ID_id %ld unknown, skipping\n", ie->id);
+        break;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * @brief F1 Positioning Measurement Update deep copy
+ */
+f1ap_positioning_measurement_update_t cp_positioning_measurement_update(const f1ap_positioning_measurement_update_t *orig)
+{
+  // copy all mandatory fields that are not dynamic memory
+  f1ap_positioning_measurement_update_t cp = {
+      .transaction_id = orig->transaction_id,
+      .lmf_measurement_id = orig->lmf_measurement_id,
+      .ran_measurement_id = orig->ran_measurement_id,
+  };
+
+  /* optional: SRS Configuration */
+  if (orig->srs_configuration) {
+    cp.srs_configuration = calloc_or_fail(1, sizeof(*cp.srs_configuration));
+    uint32_t srs_carrier_list_len = orig->srs_configuration->srs_carrier_list.srs_carrier_list_length;
+    cp.srs_configuration->srs_carrier_list.srs_carrier_list_length = srs_carrier_list_len;
+    cp.srs_configuration->srs_carrier_list.srs_carrier_list_item =
+        calloc_or_fail(srs_carrier_list_len, sizeof(*cp.srs_configuration->srs_carrier_list.srs_carrier_list_item));
+    for (int i = 0; i < srs_carrier_list_len; i++) {
+      f1ap_srs_carrier_list_item_t *srs_carrier_list_item_orig =
+          &orig->srs_configuration->srs_carrier_list.srs_carrier_list_item[i];
+      f1ap_srs_carrier_list_item_t *srs_carrier_list_item_cp = &cp.srs_configuration->srs_carrier_list.srs_carrier_list_item[i];
+      cp_srs_carrier_list(srs_carrier_list_item_cp, srs_carrier_list_item_orig);
+    }
+  }
+
+  return cp;
+}
+
+/**
+ * @brief F1 Positioning Measurement Update equality check
+ */
+bool eq_positioning_measurement_update(const f1ap_positioning_measurement_update_t *a,
+                                       const f1ap_positioning_measurement_update_t *b)
+{
+  _F1_EQ_CHECK_INT(a->transaction_id, b->transaction_id);
+  _F1_EQ_CHECK_INT(a->lmf_measurement_id, b->lmf_measurement_id);
+  _F1_EQ_CHECK_INT(a->ran_measurement_id, b->ran_measurement_id);
+
+  /* optional: SRS Configuration */
+  if ((a->srs_configuration == NULL) != (b->srs_configuration == NULL)) {
+    return false;
+  }
+  if (a->srs_configuration) {
+    uint32_t srs_carrier_list_len = a->srs_configuration->srs_carrier_list.srs_carrier_list_length;
+    _F1_EQ_CHECK_INT(b->srs_configuration->srs_carrier_list.srs_carrier_list_length, srs_carrier_list_len);
+    for (int i = 0; i < srs_carrier_list_len; i++) {
+      f1ap_srs_carrier_list_item_t *srs_carrier_list_item_a = &a->srs_configuration->srs_carrier_list.srs_carrier_list_item[i];
+      f1ap_srs_carrier_list_item_t *srs_carrier_list_item_b = &b->srs_configuration->srs_carrier_list.srs_carrier_list_item[i];
+      _F1_CHECK_EXP(eq_srs_carrier_list(srs_carrier_list_item_a, srs_carrier_list_item_b));
+    }
+  }
+
+  return true;
+}
+
+/**
+ * @brief Free Allocated F1 Positioning Measurement Update
+ */
+void free_positioning_measurement_update(f1ap_positioning_measurement_update_t *msg)
+{
+  /* SRS Configuration */
+  if (msg->srs_configuration) {
+    uint32_t srs_carrier_list_len = msg->srs_configuration->srs_carrier_list.srs_carrier_list_length;
+    for (int i = 0; i < srs_carrier_list_len; i++) {
+      f1ap_srs_carrier_list_item_t *srs_carrier_list_item = &msg->srs_configuration->srs_carrier_list.srs_carrier_list_item[i];
+      free(srs_carrier_list_item->uplink_channel_bw_per_scs_list.scs_specific_carrier);
+
+      f1ap_active_ul_bwp_t *active_ul_bwp = &srs_carrier_list_item->active_ul_bwp;
+      f1ap_srs_config_t *sRSConfig = &active_ul_bwp->sRSConfig;
+      if (sRSConfig->sRSResource_List) {
+        f1ap_srs_resource_list_t *srs_resource_list = sRSConfig->sRSResource_List;
+        free(srs_resource_list->srs_resource);
+        free(sRSConfig->sRSResource_List);
+      }
+      if (sRSConfig->posSRSResource_List) {
+        f1ap_pos_srs_resource_list_t *pos_srs_resource_list = sRSConfig->posSRSResource_List;
+        free(pos_srs_resource_list->pos_srs_resource_item);
+        free(sRSConfig->posSRSResource_List);
+      }
+      if (sRSConfig->sRSResourceSet_List) {
+        f1ap_srs_resource_set_list_t *srs_resource_set_list = sRSConfig->sRSResourceSet_List;
+        uint32_t srs_resource_set_list_length = srs_resource_set_list->srs_resource_set_list_length;
+        for (int j = 0; j < srs_resource_set_list_length; j++) {
+          f1ap_srs_resource_set_t *srs_resource_set = &srs_resource_set_list->srs_resource_set[j];
+          free(srs_resource_set->sRSResourceID_List.srs_resource_id);
+        }
+        free(srs_resource_set_list->srs_resource_set);
+        free(sRSConfig->sRSResourceSet_List);
+      }
+      if (sRSConfig->posSRSResourceSet_List) {
+        f1ap_pos_srs_resource_set_list_t *pos_srs_resource_set_list = sRSConfig->posSRSResourceSet_List;
+        uint32_t pos_srs_resource_set_list_length = pos_srs_resource_set_list->pos_srs_resource_set_list_length;
+        for (int j = 0; j < pos_srs_resource_set_list_length; j++) {
+          f1ap_pos_srs_resource_set_item_t *pos_srs_resource_set = &pos_srs_resource_set_list->pos_srs_resource_set_item[j];
+          free(pos_srs_resource_set->possRSResourceID_List.srs_pos_resource_id);
+        }
+        free(pos_srs_resource_set_list->pos_srs_resource_set_item);
+        free(sRSConfig->posSRSResourceSet_List);
+      }
+    }
+    free(msg->srs_configuration->srs_carrier_list.srs_carrier_list_item);
+    free(msg->srs_configuration);
+  }
 }
