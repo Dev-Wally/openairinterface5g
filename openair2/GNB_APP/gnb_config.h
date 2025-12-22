@@ -47,7 +47,6 @@
         } while (0);
 
 // Hard to find a defined value for max enb...
-#define MAX_GNB 16
 
 void RCconfig_verify(configmodule_interface_t *cfg, ngran_node_t node_type);
 extern void RCconfig_nr_prs(void);

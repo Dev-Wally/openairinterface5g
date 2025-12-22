@@ -54,21 +54,9 @@
 
 #define MCE_MCE_ID_IDX                  0
 #define MCE_MCE_NAME_IDX                1
-#define MCE_ENABLE_MCE_M2_IDX           2
-#define MCE_ENABLE_MCE_M3_IDX           3
-
-#define MCE_PARAMS_CHECK {                                         \
-  { .s5 = { NULL } },                                             \
-  { .s5 = { NULL } },                                             \
-  { .s5 = { NULL } },                                             \
-  { .s5 = { NULL } },                                             \
-}
-
 
 #define MCE_CONFIG_STRING_NETWORK_INTERFACES_CONFIG     "NETWORK_INTERFACES"
 
-#define MCE2_IPV4_ADDR_FOR_M2C_IDX          0
-#define MCE2_PORT_FOR_M2C_IDX               1
 #define MCE2_IPV4_ADDR_FOR_M3C_IDX          2
 #define MCE2_PORT_FOR_M3C_IDX               3
 
@@ -204,7 +192,6 @@
 {MCE_CONFIG_STRING_MBMS_LCID,            	NULL,      0,         .uptr=NULL,   .defuintval=0,   TYPE_UINT,   0},          \
 }
 #define MCE_CONFIG_STRING_MBMS_SERVICE_ID_IDX	0
-#define MCE_CONFIG_STRING_MBMS_LCID_ID_IDX	1
 #define MCE_CONFIG_STRING_MBMS_LCID_IDX	2
 
 /*-------------------------------------------------------------------------------------------------------------------------------------*/

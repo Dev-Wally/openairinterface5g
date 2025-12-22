@@ -36,7 +36,6 @@
 #include "common/config/config_paramdesc.h"
 #include "RRC_paramsvalues.h"
 
-#define ENB_CONFIG_STRING_MME_PARAMETERS                                  "mme_parameters"
 //#define ENB_CONFIG_STRING_SCHEDULING_INFO_BR                               "scheduling_info_br"
 //#define ENB_CONFIG_STRING_RSRP_RANGE_LIST                                  "rsrp_range_list"
 //#define ENB_CONFIG_STRING_PRACH_CONFIG_COMMON_V1310                        "prach_ConfigCommon_v1310"
@@ -62,13 +61,8 @@
 //#define ENB_CONFIG_STRING_INTERVAL_DL_HOPPING_CONFIG_COMMON_MODE_B_R13_VAL "interval_DLHoppingConfigCommonModeB_r13_val"
 //#define ENB_CONFIG_STRING_MPDCCH_PDSCH_HOPPING_OFFSET_R13                  "mpdcch_pdsch_HoppingOffset_r13"
 //#define ENB_CONFIG_STRING_PREAMBLE_TRANSMAX_CE_R13                         "preamble_TransMax_ce_r13"
-//#define ENB_CONFIG_STRING_PREAMBLE_TRANSMAX_CE_R13_VAL                     "preamble_TransMax_ce_r13_val"
 //#define ENB_CONFIG_STRING_PDSCH_MAX_NUM_REPETITION_CE_MODE_A_R13           "pdsch_maxNumRepetitionCEmodeA_r13"
-//#define ENB_CONFIG_STRING_PDSCH_MAX_NUM_REPETITION_CE_MODE_B_R13           "pdsch_maxNumRepetitionCEmodeB_r13"
 //#define ENB_CONFIG_STRING_PUSCH_MAX_NUM_REPETITION_CE_MODE_A_R13           "pusch_maxNumRepetitionCEmodeA_r13"
-//#define ENB_CONFIG_STRING_PUSCH_MAX_NUM_REPETITION_CE_MODE_B_R13           "pusch_maxNumRepetitionCEmodeB_r13"
-//#define ENB_CONFIG_STRING_PUSCH_HOPPING_OFFSET_V1310                       "pusch_HoppingOffset_v1310"
-//#define ENB_CONFIG_STRING_SYSTEM_INFO_VALUE_TAG_LIST                       "system_info_value_tag_SI"
 //#define ENB_CONFIG_STRING_FIRST_PREAMBLE_R13                               "firstPreamble_r13"
 //#define ENB_CONFIG_STRING_LAST_PREAMBLE_R13                                "lastPreamble_r13"
 //#define ENB_CONFIG_STRING_RA_RESPONSE_WINDOW_SIZE_R13                      "ra_ResponseWindowSize_r13"
@@ -167,11 +161,9 @@ typedef struct ccparams_MME_s {
 } ccparams_MME_t;
 
 
-#define MMEPARAMS_DESC(MMEconfig) {					\
   {"MME_configured",                                              NULL,   0,           iptr:&MMEconfig->MME_configured,                             defintval:0,                       TYPE_UINT,         0} \
 }
 
-#define MMEPARAMS_CHECK                 {                                     \
              { .s5= {NULL }}						     \
 }
 
