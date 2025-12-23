@@ -1982,6 +1982,758 @@ static bool decode_f1ap_abort_transmission(const F1AP_AbortTransmission_t *f1_ab
   return true;
 }
 
+static void encode_geographical_coordinates(F1AP_GeographicalCoordinates_t *out, f1ap_geographical_coordinates_t *in)
+{
+  F1AP_TRPPositionDefinitionType_t *f1_trp_pos_def_type = &out->tRPPositionDefinitionType;
+  f1ap_trp_position_definition_type_t *trp_pos_def_type = &in->tRPPositionDefinitionType;
+  switch (trp_pos_def_type->present) {
+    case F1AP_TRP_POSITION_DEFINITION_TYPE_PR_NOTHING:
+      f1_trp_pos_def_type->present = F1AP_TRPPositionDefinitionType_PR_NOTHING;
+      break;
+    case F1AP_TRP_POSITION_DEFINITION_TYPE_PR_DIRECT:
+      f1_trp_pos_def_type->present = F1AP_TRPPositionDefinitionType_PR_direct;
+      asn1cCalloc(f1_trp_pos_def_type->choice.direct, f1_direct);
+      f1ap_trp_position_direct_t *direct = &trp_pos_def_type->choice.direct;
+
+      if (direct->accuracy.present == F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPPOSITION) {
+        f1_direct->accuracy.present = F1AP_TRPPositionDirectAccuracy_PR_tRPPosition;
+        f1ap_access_point_position_t *trp_pos = &direct->accuracy.choice.tRPPosition;
+        F1AP_AccessPointPosition_t *f1_trp_pos = f1_direct->accuracy.choice.tRPPosition;
+        f1_trp_pos->latitudeSign = trp_pos->latitudeSign;
+        f1_trp_pos->latitude = trp_pos->latitude;
+        f1_trp_pos->longitude = trp_pos->longitude;
+        f1_trp_pos->directionOfAltitude = trp_pos->directionOfAltitude;
+        f1_trp_pos->altitude = trp_pos->altitude;
+        f1_trp_pos->uncertaintySemi_major = trp_pos->uncertaintySemi_major;
+        f1_trp_pos->uncertaintySemi_minor = trp_pos->uncertaintySemi_minor;
+        f1_trp_pos->orientationOfMajorAxis = trp_pos->orientationOfMajorAxis;
+        f1_trp_pos->uncertaintyAltitude = trp_pos->uncertaintyAltitude;
+        f1_trp_pos->confidence = trp_pos->confidence;
+      } else if (direct->accuracy.present == F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPHAPOSITION) {
+        f1_direct->accuracy.present = F1AP_TRPPositionDirectAccuracy_PR_tRPHAposition;
+        f1ap_ngran_high_accuracy_access_point_position_t *trp_ha_pos = &direct->accuracy.choice.tRPHAposition;
+        F1AP_NGRANHighAccuracyAccessPointPosition_t *f1_trp_ha_pos = f1_direct->accuracy.choice.tRPHAposition;
+        f1_trp_ha_pos->latitude = trp_ha_pos->latitude;
+        f1_trp_ha_pos->longitude = trp_ha_pos->longitude;
+        f1_trp_ha_pos->altitude = trp_ha_pos->altitude;
+        f1_trp_ha_pos->uncertaintySemi_major = trp_ha_pos->uncertaintySemi_major;
+        f1_trp_ha_pos->uncertaintySemi_minor = trp_ha_pos->uncertaintySemi_minor;
+        f1_trp_ha_pos->orientationOfMajorAxis = trp_ha_pos->orientationOfMajorAxis;
+        f1_trp_ha_pos->horizontalConfidence = trp_ha_pos->horizontalConfidence;
+        f1_trp_ha_pos->uncertaintyAltitude = trp_ha_pos->uncertaintyAltitude;
+        f1_trp_ha_pos->verticalConfidence = trp_ha_pos->verticalConfidence;
+      } else {
+        AssertFatal(false, "illegal direct accuracy entry %d\n", direct->accuracy.present);
+      }
+      break;
+    case F1AP_TRP_POSITION_DEFINITION_TYPE_PR_REFERENCED:
+      f1_trp_pos_def_type->present = F1AP_TRPPositionDefinitionType_PR_referenced;
+      asn1cCalloc(f1_trp_pos_def_type->choice.referenced, f1_referenced);
+      f1ap_trp_position_referenced_t *referenced = &trp_pos_def_type->choice.referenced;
+      F1AP_ReferencePoint_t *f1_referencePoint = &f1_referenced->referencePoint;
+      f1ap_reference_point_t *referencePoint = &referenced->referencePoint;
+
+      if (referencePoint->present == F1AP_REFERENCE_POINT_PR_COORDINATEID) {
+        f1_referencePoint->present = F1AP_ReferencePoint_PR_coordinateID;
+        f1_referencePoint->choice.coordinateID = referencePoint->choice.coordinateID;
+      } else if (referencePoint->present == F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATE) {
+        f1_referencePoint->present = F1AP_ReferencePoint_PR_referencePointCoordinate;
+        f1ap_access_point_position_t *referencePointCoordinate = &referencePoint->choice.referencePointCoordinate;
+        asn1cCalloc(f1_referencePoint->choice.referencePointCoordinate, f1_referencePointCoordinate);
+        f1_referencePointCoordinate->latitudeSign = referencePointCoordinate->latitudeSign;
+        f1_referencePointCoordinate->latitude = referencePointCoordinate->latitude;
+        f1_referencePointCoordinate->longitude = referencePointCoordinate->longitude;
+        f1_referencePointCoordinate->directionOfAltitude = referencePointCoordinate->directionOfAltitude;
+        f1_referencePointCoordinate->altitude = referencePointCoordinate->altitude;
+        f1_referencePointCoordinate->uncertaintySemi_major = referencePointCoordinate->uncertaintySemi_major;
+        f1_referencePointCoordinate->uncertaintySemi_minor = referencePointCoordinate->uncertaintySemi_minor;
+        f1_referencePointCoordinate->orientationOfMajorAxis = referencePointCoordinate->orientationOfMajorAxis;
+        f1_referencePointCoordinate->uncertaintyAltitude = referencePointCoordinate->uncertaintyAltitude;
+        f1_referencePointCoordinate->confidence = referencePointCoordinate->confidence;
+      } else if (referencePoint->present == F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATEHA) {
+        f1_referencePoint->present = F1AP_ReferencePoint_PR_referencePointCoordinateHA;
+        f1ap_ngran_high_accuracy_access_point_position_t *referencePointCoordinateHA =
+            &referencePoint->choice.referencePointCoordinateHA;
+        asn1cCalloc(f1_referencePoint->choice.referencePointCoordinateHA, f1_referencePointCoordinateHA);
+        f1_referencePointCoordinateHA->latitude = referencePointCoordinateHA->latitude;
+        f1_referencePointCoordinateHA->longitude = referencePointCoordinateHA->longitude;
+        f1_referencePointCoordinateHA->altitude = referencePointCoordinateHA->altitude;
+        f1_referencePointCoordinateHA->uncertaintySemi_major = referencePointCoordinateHA->uncertaintySemi_major;
+        f1_referencePointCoordinateHA->uncertaintySemi_minor = referencePointCoordinateHA->uncertaintySemi_minor;
+        f1_referencePointCoordinateHA->orientationOfMajorAxis = referencePointCoordinateHA->orientationOfMajorAxis;
+        f1_referencePointCoordinateHA->horizontalConfidence = referencePointCoordinateHA->horizontalConfidence;
+        f1_referencePointCoordinateHA->uncertaintyAltitude = referencePointCoordinateHA->uncertaintyAltitude;
+        f1_referencePointCoordinateHA->verticalConfidence = referencePointCoordinateHA->verticalConfidence;
+      } else {
+        AssertFatal(false, "illegal reference point entry %d\n", referencePoint->present);
+      }
+
+      F1AP_TRPReferencePointType_t *f1_referencePointType = &f1_referenced->referencePointType;
+      f1ap_trp_reference_point_type_t *referencePointType = &referenced->referencePointType;
+
+      if (referencePointType->present == F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_GEODETIC) {
+        f1_referencePointType->present = F1AP_TRPReferencePointType_PR_tRPPositionRelativeGeodetic;
+        asn1cCalloc(f1_referencePointType->choice.tRPPositionRelativeGeodetic, f1_tRPPositionRelativeGeodetic);
+        f1ap_relative_geodetic_location_t *tRPPositionRelativeGeodetic = &referencePointType->choice.tRPPositionRelativeGeodetic;
+        f1_tRPPositionRelativeGeodetic->milli_Arc_SecondUnits = tRPPositionRelativeGeodetic->milli_Arc_SecondUnits;
+        f1_tRPPositionRelativeGeodetic->heightUnits = tRPPositionRelativeGeodetic->heightUnits;
+        f1_tRPPositionRelativeGeodetic->deltaLatitude = tRPPositionRelativeGeodetic->deltaLatitude;
+        f1_tRPPositionRelativeGeodetic->deltaLongitude = tRPPositionRelativeGeodetic->deltaLongitude;
+        f1_tRPPositionRelativeGeodetic->deltaHeight = tRPPositionRelativeGeodetic->deltaHeight;
+
+        F1AP_LocationUncertainty_t *f1_locationUncertainty = &f1_tRPPositionRelativeGeodetic->locationUncertainty;
+        f1ap_location_uncertainty_t *locationUncertainty = &tRPPositionRelativeGeodetic->locationUncertainty;
+        f1_locationUncertainty->horizontalUncertainty = locationUncertainty->horizontalUncertainty;
+        f1_locationUncertainty->horizontalConfidence = locationUncertainty->horizontalConfidence;
+        f1_locationUncertainty->verticalUncertainty = locationUncertainty->verticalUncertainty;
+        f1_locationUncertainty->verticalConfidence = locationUncertainty->verticalConfidence;
+      } else if (referencePointType->present == F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_CARTESIAN) {
+        f1_referencePointType->present = F1AP_TRPReferencePointType_PR_tRPPositionRelativeCartesian;
+        asn1cCalloc(f1_referencePointType->choice.tRPPositionRelativeCartesian, f1_tRPPositionRelativeCartesian);
+        f1ap_relative_cartesian_location_t *tRPPositionRelativeCartesian = &referencePointType->choice.tRPPositionRelativeCartesian;
+        f1_tRPPositionRelativeCartesian->xYZunit = tRPPositionRelativeCartesian->xYZunit;
+        f1_tRPPositionRelativeCartesian->xvalue = tRPPositionRelativeCartesian->xvalue;
+        f1_tRPPositionRelativeCartesian->yvalue = tRPPositionRelativeCartesian->yvalue;
+        f1_tRPPositionRelativeCartesian->zvalue = tRPPositionRelativeCartesian->zvalue;
+
+        F1AP_LocationUncertainty_t *f1_locationUncertainty = &f1_tRPPositionRelativeCartesian->locationUncertainty;
+        f1ap_location_uncertainty_t *locationUncertainty = &tRPPositionRelativeCartesian->locationUncertainty;
+        f1_locationUncertainty->horizontalUncertainty = locationUncertainty->horizontalUncertainty;
+        f1_locationUncertainty->horizontalConfidence = locationUncertainty->horizontalConfidence;
+        f1_locationUncertainty->verticalUncertainty = locationUncertainty->verticalUncertainty;
+        f1_locationUncertainty->verticalConfidence = locationUncertainty->verticalConfidence;
+      } else {
+        AssertFatal(false, "illegal trp reference point type entry %d\n", referencePoint->present);
+      }
+      break;
+    default:
+      AssertFatal(false, "illegal Geographical Coordinates entry\n");
+      break;
+  }
+}
+
+static bool decode_geographical_coordinates(F1AP_GeographicalCoordinates_t *in, f1ap_geographical_coordinates_t *out)
+{
+  F1AP_TRPPositionDefinitionType_t *f1_trp_pos_def_type = &in->tRPPositionDefinitionType;
+  f1ap_trp_position_definition_type_t *trp_pos_def_type = &out->tRPPositionDefinitionType;
+  switch (f1_trp_pos_def_type->present) {
+    case F1AP_TRPPositionDefinitionType_PR_NOTHING:
+      trp_pos_def_type->present = F1AP_TRP_POSITION_DEFINITION_TYPE_PR_NOTHING;
+      break;
+    case F1AP_TRPPositionDefinitionType_PR_direct:
+      trp_pos_def_type->present = F1AP_TRP_POSITION_DEFINITION_TYPE_PR_DIRECT;
+      F1AP_TRPPositionDirect_t *f1_direct = f1_trp_pos_def_type->choice.direct;
+      f1ap_trp_position_direct_t *direct = &trp_pos_def_type->choice.direct;
+
+      if (f1_direct->accuracy.present == F1AP_TRPPositionDirectAccuracy_PR_tRPPosition) {
+        direct->accuracy.present = F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPPOSITION;
+        f1ap_access_point_position_t *trp_pos = &direct->accuracy.choice.tRPPosition;
+        F1AP_AccessPointPosition_t *f1_trp_pos = f1_direct->accuracy.choice.tRPPosition;
+        trp_pos->latitudeSign = f1_trp_pos->latitudeSign;
+        trp_pos->latitude = f1_trp_pos->latitude;
+        trp_pos->longitude = f1_trp_pos->longitude;
+        trp_pos->directionOfAltitude = f1_trp_pos->directionOfAltitude;
+        trp_pos->altitude = f1_trp_pos->altitude;
+        trp_pos->uncertaintySemi_major = f1_trp_pos->uncertaintySemi_major;
+        trp_pos->uncertaintySemi_minor = f1_trp_pos->uncertaintySemi_minor;
+        trp_pos->orientationOfMajorAxis = f1_trp_pos->orientationOfMajorAxis;
+        trp_pos->uncertaintyAltitude = f1_trp_pos->uncertaintyAltitude;
+        trp_pos->confidence = f1_trp_pos->confidence;
+      } else if (f1_direct->accuracy.present == F1AP_TRPPositionDirectAccuracy_PR_tRPHAposition) {
+        direct->accuracy.present = F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPHAPOSITION;
+        f1ap_ngran_high_accuracy_access_point_position_t *trp_ha_pos = &direct->accuracy.choice.tRPHAposition;
+        F1AP_NGRANHighAccuracyAccessPointPosition_t *f1_trp_ha_pos = f1_direct->accuracy.choice.tRPHAposition;
+        trp_ha_pos->latitude = f1_trp_ha_pos->latitude;
+        trp_ha_pos->longitude = f1_trp_ha_pos->longitude;
+        trp_ha_pos->altitude = f1_trp_ha_pos->altitude;
+        trp_ha_pos->uncertaintySemi_major = f1_trp_ha_pos->uncertaintySemi_major;
+        trp_ha_pos->uncertaintySemi_minor = f1_trp_ha_pos->uncertaintySemi_minor;
+        trp_ha_pos->orientationOfMajorAxis = f1_trp_ha_pos->orientationOfMajorAxis;
+        trp_ha_pos->horizontalConfidence = f1_trp_ha_pos->horizontalConfidence;
+        trp_ha_pos->uncertaintyAltitude = f1_trp_ha_pos->uncertaintyAltitude;
+        trp_ha_pos->verticalConfidence = f1_trp_ha_pos->verticalConfidence;
+      } else {
+        AssertFatal(false, "illegal direct accuracy entry %d\n", direct->accuracy.present);
+        return false;
+      }
+      break;
+    case F1AP_TRPPositionDefinitionType_PR_referenced:
+      trp_pos_def_type->present = F1AP_TRP_POSITION_DEFINITION_TYPE_PR_REFERENCED;
+      F1AP_TRPPositionReferenced_t *f1_referenced = f1_trp_pos_def_type->choice.referenced;
+      f1ap_trp_position_referenced_t *referenced = &trp_pos_def_type->choice.referenced;
+      F1AP_ReferencePoint_t *f1_referencePoint = &f1_referenced->referencePoint;
+      f1ap_reference_point_t *referencePoint = &referenced->referencePoint;
+
+      if (f1_referencePoint->present == F1AP_ReferencePoint_PR_coordinateID) {
+        referencePoint->present = F1AP_REFERENCE_POINT_PR_COORDINATEID;
+        referencePoint->choice.coordinateID = f1_referencePoint->choice.coordinateID;
+      } else if (f1_referencePoint->present == F1AP_ReferencePoint_PR_referencePointCoordinate) {
+        referencePoint->present = F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATE;
+        f1ap_access_point_position_t *referencePointCoordinate = &referencePoint->choice.referencePointCoordinate;
+        F1AP_AccessPointPosition_t *f1_referencePointCoordinate = f1_referencePoint->choice.referencePointCoordinate;
+        referencePointCoordinate->latitudeSign = f1_referencePointCoordinate->latitudeSign;
+        referencePointCoordinate->latitude = f1_referencePointCoordinate->latitude;
+        referencePointCoordinate->longitude = f1_referencePointCoordinate->longitude;
+        referencePointCoordinate->directionOfAltitude = f1_referencePointCoordinate->directionOfAltitude;
+        referencePointCoordinate->altitude = f1_referencePointCoordinate->altitude;
+        referencePointCoordinate->uncertaintySemi_major = f1_referencePointCoordinate->uncertaintySemi_major;
+        referencePointCoordinate->uncertaintySemi_minor = f1_referencePointCoordinate->uncertaintySemi_minor;
+        referencePointCoordinate->orientationOfMajorAxis = f1_referencePointCoordinate->orientationOfMajorAxis;
+        referencePointCoordinate->uncertaintyAltitude = f1_referencePointCoordinate->uncertaintyAltitude;
+        referencePointCoordinate->confidence = f1_referencePointCoordinate->confidence;
+      } else if (f1_referencePoint->present == F1AP_ReferencePoint_PR_referencePointCoordinateHA) {
+        referencePoint->present = F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATEHA;
+        f1ap_ngran_high_accuracy_access_point_position_t *referencePointCoordinateHA =
+            &referencePoint->choice.referencePointCoordinateHA;
+        F1AP_NGRANHighAccuracyAccessPointPosition_t *f1_referencePointCoordinateHA =
+            f1_referencePoint->choice.referencePointCoordinateHA;
+        referencePointCoordinateHA->latitude = f1_referencePointCoordinateHA->latitude;
+        referencePointCoordinateHA->longitude = f1_referencePointCoordinateHA->longitude;
+        referencePointCoordinateHA->altitude = f1_referencePointCoordinateHA->altitude;
+        referencePointCoordinateHA->uncertaintySemi_major = f1_referencePointCoordinateHA->uncertaintySemi_major;
+        referencePointCoordinateHA->uncertaintySemi_minor = f1_referencePointCoordinateHA->uncertaintySemi_minor;
+        referencePointCoordinateHA->orientationOfMajorAxis = f1_referencePointCoordinateHA->orientationOfMajorAxis;
+        referencePointCoordinateHA->horizontalConfidence = f1_referencePointCoordinateHA->horizontalConfidence;
+        referencePointCoordinateHA->uncertaintyAltitude = f1_referencePointCoordinateHA->uncertaintyAltitude;
+        referencePointCoordinateHA->verticalConfidence = f1_referencePointCoordinateHA->verticalConfidence;
+      } else {
+        AssertFatal(false, "illegal reference point entry %d\n", referencePoint->present);
+        return false;
+      }
+
+      F1AP_TRPReferencePointType_t *f1_referencePointType = &f1_referenced->referencePointType;
+      f1ap_trp_reference_point_type_t *referencePointType = &referenced->referencePointType;
+
+      if (f1_referencePointType->present == F1AP_TRPReferencePointType_PR_tRPPositionRelativeGeodetic) {
+        referencePointType->present = F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_GEODETIC;
+        F1AP_RelativeGeodeticLocation_t *f1_tRPPositionRelativeGeodetic = f1_referencePointType->choice.tRPPositionRelativeGeodetic;
+        f1ap_relative_geodetic_location_t *tRPPositionRelativeGeodetic = &referencePointType->choice.tRPPositionRelativeGeodetic;
+        tRPPositionRelativeGeodetic->milli_Arc_SecondUnits = f1_tRPPositionRelativeGeodetic->milli_Arc_SecondUnits;
+        tRPPositionRelativeGeodetic->heightUnits = f1_tRPPositionRelativeGeodetic->heightUnits;
+        tRPPositionRelativeGeodetic->deltaLatitude = f1_tRPPositionRelativeGeodetic->deltaLatitude;
+        tRPPositionRelativeGeodetic->deltaLongitude = f1_tRPPositionRelativeGeodetic->deltaLongitude;
+        tRPPositionRelativeGeodetic->deltaHeight = f1_tRPPositionRelativeGeodetic->deltaHeight;
+
+        F1AP_LocationUncertainty_t *f1_locationUncertainty = &f1_tRPPositionRelativeGeodetic->locationUncertainty;
+        f1ap_location_uncertainty_t *locationUncertainty = &tRPPositionRelativeGeodetic->locationUncertainty;
+        locationUncertainty->horizontalUncertainty = f1_locationUncertainty->horizontalUncertainty;
+        locationUncertainty->horizontalConfidence = f1_locationUncertainty->horizontalConfidence;
+        locationUncertainty->verticalUncertainty = f1_locationUncertainty->verticalUncertainty;
+        locationUncertainty->verticalConfidence = f1_locationUncertainty->verticalConfidence;
+      } else if (f1_referencePointType->present == F1AP_TRPReferencePointType_PR_tRPPositionRelativeCartesian) {
+        referencePointType->present = F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_CARTESIAN;
+        F1AP_RelativeCartesianLocation_t *f1_tRPPositionRelativeCartesian =
+            f1_referencePointType->choice.tRPPositionRelativeCartesian;
+        f1ap_relative_cartesian_location_t *tRPPositionRelativeCartesian = &referencePointType->choice.tRPPositionRelativeCartesian;
+        tRPPositionRelativeCartesian->xYZunit = f1_tRPPositionRelativeCartesian->xYZunit;
+        tRPPositionRelativeCartesian->xvalue = f1_tRPPositionRelativeCartesian->xvalue;
+        tRPPositionRelativeCartesian->yvalue = f1_tRPPositionRelativeCartesian->yvalue;
+        tRPPositionRelativeCartesian->zvalue = f1_tRPPositionRelativeCartesian->zvalue;
+
+        F1AP_LocationUncertainty_t *f1_locationUncertainty = &f1_tRPPositionRelativeCartesian->locationUncertainty;
+        f1ap_location_uncertainty_t *locationUncertainty = &tRPPositionRelativeCartesian->locationUncertainty;
+        locationUncertainty->horizontalUncertainty = f1_locationUncertainty->horizontalUncertainty;
+        locationUncertainty->horizontalConfidence = f1_locationUncertainty->horizontalConfidence;
+        locationUncertainty->verticalUncertainty = f1_locationUncertainty->verticalUncertainty;
+        locationUncertainty->verticalConfidence = f1_locationUncertainty->verticalConfidence;
+      } else {
+        AssertFatal(false, "illegal trp reference point type entry %d\n", referencePoint->present);
+        return false;
+      }
+      break;
+    default:
+      AssertFatal(false, "illegal Geographical Coordinates entry\n");
+      return false;
+      break;
+  }
+  return true;
+}
+
+static bool cp_geographical_coordinates(f1ap_geographical_coordinates_t *in, f1ap_geographical_coordinates_t *out)
+{
+  f1ap_trp_position_definition_type_t *f1_trp_pos_def_type = &in->tRPPositionDefinitionType;
+  f1ap_trp_position_definition_type_t *trp_pos_def_type = &out->tRPPositionDefinitionType;
+  switch (f1_trp_pos_def_type->present) {
+    case F1AP_TRP_POSITION_DEFINITION_TYPE_PR_NOTHING:
+      trp_pos_def_type->present = F1AP_TRP_POSITION_DEFINITION_TYPE_PR_NOTHING;
+      break;
+    case F1AP_TRP_POSITION_DEFINITION_TYPE_PR_DIRECT:
+      trp_pos_def_type->present = F1AP_TRP_POSITION_DEFINITION_TYPE_PR_DIRECT;
+      f1ap_trp_position_direct_t *f1_direct = &f1_trp_pos_def_type->choice.direct;
+      f1ap_trp_position_direct_t *direct = &trp_pos_def_type->choice.direct;
+
+      if (f1_direct->accuracy.present == F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPPOSITION) {
+        direct->accuracy.present = F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPPOSITION;
+        f1ap_access_point_position_t *trp_pos = &direct->accuracy.choice.tRPPosition;
+        f1ap_access_point_position_t *f1_trp_pos = &f1_direct->accuracy.choice.tRPPosition;
+        trp_pos->latitudeSign = f1_trp_pos->latitudeSign;
+        trp_pos->latitude = f1_trp_pos->latitude;
+        trp_pos->longitude = f1_trp_pos->longitude;
+        trp_pos->directionOfAltitude = f1_trp_pos->directionOfAltitude;
+        trp_pos->altitude = f1_trp_pos->altitude;
+        trp_pos->uncertaintySemi_major = f1_trp_pos->uncertaintySemi_major;
+        trp_pos->uncertaintySemi_minor = f1_trp_pos->uncertaintySemi_minor;
+        trp_pos->orientationOfMajorAxis = f1_trp_pos->orientationOfMajorAxis;
+        trp_pos->uncertaintyAltitude = f1_trp_pos->uncertaintyAltitude;
+        trp_pos->confidence = f1_trp_pos->confidence;
+      } else if (f1_direct->accuracy.present == F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPHAPOSITION) {
+        direct->accuracy.present = F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPHAPOSITION;
+        f1ap_ngran_high_accuracy_access_point_position_t *trp_ha_pos = &direct->accuracy.choice.tRPHAposition;
+        f1ap_ngran_high_accuracy_access_point_position_t *f1_trp_ha_pos = &f1_direct->accuracy.choice.tRPHAposition;
+        trp_ha_pos->latitude = f1_trp_ha_pos->latitude;
+        trp_ha_pos->longitude = f1_trp_ha_pos->longitude;
+        trp_ha_pos->altitude = f1_trp_ha_pos->altitude;
+        trp_ha_pos->uncertaintySemi_major = f1_trp_ha_pos->uncertaintySemi_major;
+        trp_ha_pos->uncertaintySemi_minor = f1_trp_ha_pos->uncertaintySemi_minor;
+        trp_ha_pos->orientationOfMajorAxis = f1_trp_ha_pos->orientationOfMajorAxis;
+        trp_ha_pos->horizontalConfidence = f1_trp_ha_pos->horizontalConfidence;
+        trp_ha_pos->uncertaintyAltitude = f1_trp_ha_pos->uncertaintyAltitude;
+        trp_ha_pos->verticalConfidence = f1_trp_ha_pos->verticalConfidence;
+      } else {
+        AssertFatal(false, "illegal direct accuracy entry %d\n", direct->accuracy.present);
+        return false;
+      }
+      break;
+    case F1AP_TRP_POSITION_DEFINITION_TYPE_PR_REFERENCED:
+      trp_pos_def_type->present = F1AP_TRP_POSITION_DEFINITION_TYPE_PR_REFERENCED;
+      f1ap_trp_position_referenced_t *f1_referenced = &f1_trp_pos_def_type->choice.referenced;
+      f1ap_trp_position_referenced_t *referenced = &trp_pos_def_type->choice.referenced;
+      f1ap_reference_point_t *f1_referencePoint = &f1_referenced->referencePoint;
+      f1ap_reference_point_t *referencePoint = &referenced->referencePoint;
+
+      if (f1_referencePoint->present == F1AP_REFERENCE_POINT_PR_COORDINATEID) {
+        referencePoint->present = F1AP_REFERENCE_POINT_PR_COORDINATEID;
+        referencePoint->choice.coordinateID = f1_referencePoint->choice.coordinateID;
+      } else if (f1_referencePoint->present == F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATE) {
+        referencePoint->present = F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATE;
+        f1ap_access_point_position_t *referencePointCoordinate = &referencePoint->choice.referencePointCoordinate;
+        f1ap_access_point_position_t *f1_referencePointCoordinate = &f1_referencePoint->choice.referencePointCoordinate;
+        referencePointCoordinate->latitudeSign = f1_referencePointCoordinate->latitudeSign;
+        referencePointCoordinate->latitude = f1_referencePointCoordinate->latitude;
+        referencePointCoordinate->longitude = f1_referencePointCoordinate->longitude;
+        referencePointCoordinate->directionOfAltitude = f1_referencePointCoordinate->directionOfAltitude;
+        referencePointCoordinate->altitude = f1_referencePointCoordinate->altitude;
+        referencePointCoordinate->uncertaintySemi_major = f1_referencePointCoordinate->uncertaintySemi_major;
+        referencePointCoordinate->uncertaintySemi_minor = f1_referencePointCoordinate->uncertaintySemi_minor;
+        referencePointCoordinate->orientationOfMajorAxis = f1_referencePointCoordinate->orientationOfMajorAxis;
+        referencePointCoordinate->uncertaintyAltitude = f1_referencePointCoordinate->uncertaintyAltitude;
+        referencePointCoordinate->confidence = f1_referencePointCoordinate->confidence;
+      } else if (f1_referencePoint->present == F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATEHA) {
+        referencePoint->present = F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATEHA;
+        f1ap_ngran_high_accuracy_access_point_position_t *referencePointCoordinateHA =
+            &referencePoint->choice.referencePointCoordinateHA;
+        f1ap_ngran_high_accuracy_access_point_position_t *f1_referencePointCoordinateHA =
+            &f1_referencePoint->choice.referencePointCoordinateHA;
+        referencePointCoordinateHA->latitude = f1_referencePointCoordinateHA->latitude;
+        referencePointCoordinateHA->longitude = f1_referencePointCoordinateHA->longitude;
+        referencePointCoordinateHA->altitude = f1_referencePointCoordinateHA->altitude;
+        referencePointCoordinateHA->uncertaintySemi_major = f1_referencePointCoordinateHA->uncertaintySemi_major;
+        referencePointCoordinateHA->uncertaintySemi_minor = f1_referencePointCoordinateHA->uncertaintySemi_minor;
+        referencePointCoordinateHA->orientationOfMajorAxis = f1_referencePointCoordinateHA->orientationOfMajorAxis;
+        referencePointCoordinateHA->horizontalConfidence = f1_referencePointCoordinateHA->horizontalConfidence;
+        referencePointCoordinateHA->uncertaintyAltitude = f1_referencePointCoordinateHA->uncertaintyAltitude;
+        referencePointCoordinateHA->verticalConfidence = f1_referencePointCoordinateHA->verticalConfidence;
+      } else {
+        AssertFatal(false, "illegal reference point entry %d\n", referencePoint->present);
+        return false;
+      }
+
+      f1ap_trp_reference_point_type_t *f1_referencePointType = &f1_referenced->referencePointType;
+      f1ap_trp_reference_point_type_t *referencePointType = &referenced->referencePointType;
+
+      if (f1_referencePointType->present == F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_GEODETIC) {
+        referencePointType->present = F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_GEODETIC;
+        f1ap_relative_geodetic_location_t *f1_tRPPositionRelativeGeodetic =
+            &f1_referencePointType->choice.tRPPositionRelativeGeodetic;
+        f1ap_relative_geodetic_location_t *tRPPositionRelativeGeodetic = &referencePointType->choice.tRPPositionRelativeGeodetic;
+        tRPPositionRelativeGeodetic->milli_Arc_SecondUnits = f1_tRPPositionRelativeGeodetic->milli_Arc_SecondUnits;
+        tRPPositionRelativeGeodetic->heightUnits = f1_tRPPositionRelativeGeodetic->heightUnits;
+        tRPPositionRelativeGeodetic->deltaLatitude = f1_tRPPositionRelativeGeodetic->deltaLatitude;
+        tRPPositionRelativeGeodetic->deltaLongitude = f1_tRPPositionRelativeGeodetic->deltaLongitude;
+        tRPPositionRelativeGeodetic->deltaHeight = f1_tRPPositionRelativeGeodetic->deltaHeight;
+
+        f1ap_location_uncertainty_t *f1_locationUncertainty = &f1_tRPPositionRelativeGeodetic->locationUncertainty;
+        f1ap_location_uncertainty_t *locationUncertainty = &tRPPositionRelativeGeodetic->locationUncertainty;
+        locationUncertainty->horizontalUncertainty = f1_locationUncertainty->horizontalUncertainty;
+        locationUncertainty->horizontalConfidence = f1_locationUncertainty->horizontalConfidence;
+        locationUncertainty->verticalUncertainty = f1_locationUncertainty->verticalUncertainty;
+        locationUncertainty->verticalConfidence = f1_locationUncertainty->verticalConfidence;
+      } else if (f1_referencePointType->present == F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_CARTESIAN) {
+        referencePointType->present = F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_CARTESIAN;
+        f1ap_relative_cartesian_location_t *f1_tRPPositionRelativeCartesian =
+            &f1_referencePointType->choice.tRPPositionRelativeCartesian;
+        f1ap_relative_cartesian_location_t *tRPPositionRelativeCartesian = &referencePointType->choice.tRPPositionRelativeCartesian;
+        tRPPositionRelativeCartesian->xYZunit = f1_tRPPositionRelativeCartesian->xYZunit;
+        tRPPositionRelativeCartesian->xvalue = f1_tRPPositionRelativeCartesian->xvalue;
+        tRPPositionRelativeCartesian->yvalue = f1_tRPPositionRelativeCartesian->yvalue;
+        tRPPositionRelativeCartesian->zvalue = f1_tRPPositionRelativeCartesian->zvalue;
+
+        f1ap_location_uncertainty_t *f1_locationUncertainty = &f1_tRPPositionRelativeCartesian->locationUncertainty;
+        f1ap_location_uncertainty_t *locationUncertainty = &tRPPositionRelativeCartesian->locationUncertainty;
+        locationUncertainty->horizontalUncertainty = f1_locationUncertainty->horizontalUncertainty;
+        locationUncertainty->horizontalConfidence = f1_locationUncertainty->horizontalConfidence;
+        locationUncertainty->verticalUncertainty = f1_locationUncertainty->verticalUncertainty;
+        locationUncertainty->verticalConfidence = f1_locationUncertainty->verticalConfidence;
+      } else {
+        AssertFatal(false, "illegal trp reference point type entry %d\n", referencePoint->present);
+        return false;
+      }
+      break;
+    default:
+      AssertFatal(false, "illegal Geographical Coordinates entry\n");
+      return false;
+      break;
+  }
+  return true;
+}
+
+static bool eq_geographical_coordinates(f1ap_geographical_coordinates_t *in, f1ap_geographical_coordinates_t *out)
+{
+  f1ap_trp_position_definition_type_t *f1_trp_pos_def_type = &in->tRPPositionDefinitionType;
+  f1ap_trp_position_definition_type_t *trp_pos_def_type = &out->tRPPositionDefinitionType;
+  _F1_EQ_CHECK_INT(f1_trp_pos_def_type->present, trp_pos_def_type->present);
+  switch (f1_trp_pos_def_type->present) {
+    case F1AP_TRP_POSITION_DEFINITION_TYPE_PR_NOTHING:
+      // nothing to check
+      break;
+    case F1AP_TRP_POSITION_DEFINITION_TYPE_PR_DIRECT: {
+      f1ap_trp_position_direct_t *f1_direct = &f1_trp_pos_def_type->choice.direct;
+      f1ap_trp_position_direct_t *direct = &trp_pos_def_type->choice.direct;
+      _F1_EQ_CHECK_INT(f1_direct->accuracy.present, direct->accuracy.present);
+
+      if (f1_direct->accuracy.present == F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPPOSITION) {
+        f1ap_access_point_position_t *trp_pos = &direct->accuracy.choice.tRPPosition;
+        f1ap_access_point_position_t *f1_trp_pos = &f1_direct->accuracy.choice.tRPPosition;
+        _F1_EQ_CHECK_LONG(trp_pos->latitudeSign, f1_trp_pos->latitudeSign);
+        _F1_EQ_CHECK_LONG(trp_pos->latitude, f1_trp_pos->latitude);
+        _F1_EQ_CHECK_LONG(trp_pos->longitude, f1_trp_pos->longitude);
+        _F1_EQ_CHECK_LONG(trp_pos->directionOfAltitude, f1_trp_pos->directionOfAltitude);
+        _F1_EQ_CHECK_LONG(trp_pos->altitude, f1_trp_pos->altitude);
+        _F1_EQ_CHECK_LONG(trp_pos->uncertaintySemi_major, f1_trp_pos->uncertaintySemi_major);
+        _F1_EQ_CHECK_LONG(trp_pos->uncertaintySemi_minor, f1_trp_pos->uncertaintySemi_minor);
+        _F1_EQ_CHECK_LONG(trp_pos->orientationOfMajorAxis, f1_trp_pos->orientationOfMajorAxis);
+        _F1_EQ_CHECK_LONG(trp_pos->uncertaintyAltitude, f1_trp_pos->uncertaintyAltitude);
+        _F1_EQ_CHECK_LONG(trp_pos->confidence, f1_trp_pos->confidence);
+      } else if (f1_direct->accuracy.present == F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPHAPOSITION) {
+        f1ap_ngran_high_accuracy_access_point_position_t *trp_ha_pos = &direct->accuracy.choice.tRPHAposition;
+        f1ap_ngran_high_accuracy_access_point_position_t *f1_trp_ha_pos = &f1_direct->accuracy.choice.tRPHAposition;
+        _F1_EQ_CHECK_LONG(trp_ha_pos->latitude, f1_trp_ha_pos->latitude);
+        _F1_EQ_CHECK_LONG(trp_ha_pos->longitude, f1_trp_ha_pos->longitude);
+        _F1_EQ_CHECK_LONG(trp_ha_pos->altitude, f1_trp_ha_pos->altitude);
+        _F1_EQ_CHECK_LONG(trp_ha_pos->uncertaintySemi_major, f1_trp_ha_pos->uncertaintySemi_major);
+        _F1_EQ_CHECK_LONG(trp_ha_pos->uncertaintySemi_minor, f1_trp_ha_pos->uncertaintySemi_minor);
+        _F1_EQ_CHECK_LONG(trp_ha_pos->orientationOfMajorAxis, f1_trp_ha_pos->orientationOfMajorAxis);
+        _F1_EQ_CHECK_LONG(trp_ha_pos->horizontalConfidence, f1_trp_ha_pos->horizontalConfidence);
+        _F1_EQ_CHECK_LONG(trp_ha_pos->uncertaintyAltitude, f1_trp_ha_pos->uncertaintyAltitude);
+        _F1_EQ_CHECK_LONG(trp_ha_pos->verticalConfidence, f1_trp_ha_pos->verticalConfidence);
+      } else {
+        AssertFatal(false, "illegal direct accuracy entry %d\n", direct->accuracy.present);
+        return false;
+      }
+      break;
+    }
+    case F1AP_TRP_POSITION_DEFINITION_TYPE_PR_REFERENCED: {
+      f1ap_trp_position_referenced_t *f1_referenced = &f1_trp_pos_def_type->choice.referenced;
+      f1ap_trp_position_referenced_t *referenced = &trp_pos_def_type->choice.referenced;
+      f1ap_reference_point_t *f1_referencePoint = &f1_referenced->referencePoint;
+      f1ap_reference_point_t *referencePoint = &referenced->referencePoint;
+      _F1_EQ_CHECK_INT(f1_referencePoint->present, referencePoint->present);
+
+      if (f1_referencePoint->present == F1AP_REFERENCE_POINT_PR_COORDINATEID) {
+        _F1_EQ_CHECK_LONG(referencePoint->choice.coordinateID, f1_referencePoint->choice.coordinateID);
+      } else if (f1_referencePoint->present == F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATE) {
+        f1ap_access_point_position_t *referencePointCoordinate = &referencePoint->choice.referencePointCoordinate;
+        f1ap_access_point_position_t *f1_referencePointCoordinate = &f1_referencePoint->choice.referencePointCoordinate;
+        _F1_EQ_CHECK_LONG(referencePointCoordinate->latitudeSign, f1_referencePointCoordinate->latitudeSign);
+        _F1_EQ_CHECK_LONG(referencePointCoordinate->latitude, f1_referencePointCoordinate->latitude);
+        _F1_EQ_CHECK_LONG(referencePointCoordinate->longitude, f1_referencePointCoordinate->longitude);
+        _F1_EQ_CHECK_LONG(referencePointCoordinate->directionOfAltitude, f1_referencePointCoordinate->directionOfAltitude);
+        _F1_EQ_CHECK_LONG(referencePointCoordinate->altitude, f1_referencePointCoordinate->altitude);
+        _F1_EQ_CHECK_LONG(referencePointCoordinate->uncertaintySemi_major, f1_referencePointCoordinate->uncertaintySemi_major);
+        _F1_EQ_CHECK_LONG(referencePointCoordinate->uncertaintySemi_minor, f1_referencePointCoordinate->uncertaintySemi_minor);
+        _F1_EQ_CHECK_LONG(referencePointCoordinate->orientationOfMajorAxis, f1_referencePointCoordinate->orientationOfMajorAxis);
+        _F1_EQ_CHECK_LONG(referencePointCoordinate->uncertaintyAltitude, f1_referencePointCoordinate->uncertaintyAltitude);
+        _F1_EQ_CHECK_LONG(referencePointCoordinate->confidence, f1_referencePointCoordinate->confidence);
+      } else if (f1_referencePoint->present == F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATEHA) {
+        f1ap_ngran_high_accuracy_access_point_position_t *referencePointCoordinateHA =
+            &referencePoint->choice.referencePointCoordinateHA;
+        f1ap_ngran_high_accuracy_access_point_position_t *f1_referencePointCoordinateHA =
+            &f1_referencePoint->choice.referencePointCoordinateHA;
+        _F1_EQ_CHECK_LONG(referencePointCoordinateHA->latitude, f1_referencePointCoordinateHA->latitude);
+        _F1_EQ_CHECK_LONG(referencePointCoordinateHA->longitude, f1_referencePointCoordinateHA->longitude);
+        _F1_EQ_CHECK_LONG(referencePointCoordinateHA->altitude, f1_referencePointCoordinateHA->altitude);
+        _F1_EQ_CHECK_LONG(referencePointCoordinateHA->uncertaintySemi_major, f1_referencePointCoordinateHA->uncertaintySemi_major);
+        _F1_EQ_CHECK_LONG(referencePointCoordinateHA->uncertaintySemi_minor, f1_referencePointCoordinateHA->uncertaintySemi_minor);
+        _F1_EQ_CHECK_LONG(referencePointCoordinateHA->orientationOfMajorAxis,
+                          f1_referencePointCoordinateHA->orientationOfMajorAxis);
+        _F1_EQ_CHECK_LONG(referencePointCoordinateHA->horizontalConfidence, f1_referencePointCoordinateHA->horizontalConfidence);
+        _F1_EQ_CHECK_LONG(referencePointCoordinateHA->uncertaintyAltitude, f1_referencePointCoordinateHA->uncertaintyAltitude);
+        _F1_EQ_CHECK_LONG(referencePointCoordinateHA->verticalConfidence, f1_referencePointCoordinateHA->verticalConfidence);
+      } else {
+        AssertFatal(false, "illegal reference point entry %d\n", referencePoint->present);
+        return false;
+      }
+
+      f1ap_trp_reference_point_type_t *f1_referencePointType = &f1_referenced->referencePointType;
+      f1ap_trp_reference_point_type_t *referencePointType = &referenced->referencePointType;
+
+      _F1_EQ_CHECK_INT(f1_referencePointType->present, referencePointType->present);
+      if (f1_referencePointType->present == F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_GEODETIC) {
+        f1ap_relative_geodetic_location_t *f1_tRPPositionRelativeGeodetic =
+            &f1_referencePointType->choice.tRPPositionRelativeGeodetic;
+        f1ap_relative_geodetic_location_t *tRPPositionRelativeGeodetic = &referencePointType->choice.tRPPositionRelativeGeodetic;
+        _F1_EQ_CHECK_LONG(tRPPositionRelativeGeodetic->milli_Arc_SecondUnits,
+                          f1_tRPPositionRelativeGeodetic->milli_Arc_SecondUnits);
+        _F1_EQ_CHECK_LONG(tRPPositionRelativeGeodetic->heightUnits, f1_tRPPositionRelativeGeodetic->heightUnits);
+        _F1_EQ_CHECK_LONG(tRPPositionRelativeGeodetic->deltaLatitude, f1_tRPPositionRelativeGeodetic->deltaLatitude);
+        _F1_EQ_CHECK_LONG(tRPPositionRelativeGeodetic->deltaLongitude, f1_tRPPositionRelativeGeodetic->deltaLongitude);
+        _F1_EQ_CHECK_LONG(tRPPositionRelativeGeodetic->deltaHeight, f1_tRPPositionRelativeGeodetic->deltaHeight);
+
+        f1ap_location_uncertainty_t *f1_locationUncertainty = &f1_tRPPositionRelativeGeodetic->locationUncertainty;
+        f1ap_location_uncertainty_t *locationUncertainty = &tRPPositionRelativeGeodetic->locationUncertainty;
+        _F1_EQ_CHECK_LONG(locationUncertainty->horizontalUncertainty, f1_locationUncertainty->horizontalUncertainty);
+        _F1_EQ_CHECK_LONG(locationUncertainty->horizontalConfidence, f1_locationUncertainty->horizontalConfidence);
+        _F1_EQ_CHECK_LONG(locationUncertainty->verticalUncertainty, f1_locationUncertainty->verticalUncertainty);
+        _F1_EQ_CHECK_LONG(locationUncertainty->verticalConfidence, f1_locationUncertainty->verticalConfidence);
+      } else if (f1_referencePointType->present == F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_CARTESIAN) {
+        f1ap_relative_cartesian_location_t *f1_tRPPositionRelativeCartesian =
+            &f1_referencePointType->choice.tRPPositionRelativeCartesian;
+        f1ap_relative_cartesian_location_t *tRPPositionRelativeCartesian = &referencePointType->choice.tRPPositionRelativeCartesian;
+        _F1_EQ_CHECK_LONG(tRPPositionRelativeCartesian->xYZunit, f1_tRPPositionRelativeCartesian->xYZunit);
+        _F1_EQ_CHECK_LONG(tRPPositionRelativeCartesian->xvalue, f1_tRPPositionRelativeCartesian->xvalue);
+        _F1_EQ_CHECK_LONG(tRPPositionRelativeCartesian->yvalue, f1_tRPPositionRelativeCartesian->yvalue);
+        _F1_EQ_CHECK_LONG(tRPPositionRelativeCartesian->zvalue, f1_tRPPositionRelativeCartesian->zvalue);
+
+        f1ap_location_uncertainty_t *f1_locationUncertainty = &f1_tRPPositionRelativeCartesian->locationUncertainty;
+        f1ap_location_uncertainty_t *locationUncertainty = &tRPPositionRelativeCartesian->locationUncertainty;
+        _F1_EQ_CHECK_LONG(locationUncertainty->horizontalUncertainty, f1_locationUncertainty->horizontalUncertainty);
+        _F1_EQ_CHECK_LONG(locationUncertainty->horizontalConfidence, f1_locationUncertainty->horizontalConfidence);
+        _F1_EQ_CHECK_LONG(locationUncertainty->verticalUncertainty, f1_locationUncertainty->verticalUncertainty);
+        _F1_EQ_CHECK_LONG(locationUncertainty->verticalConfidence, f1_locationUncertainty->verticalConfidence);
+      } else {
+        AssertFatal(false, "illegal trp reference point type entry %d\n", referencePoint->present);
+        return false;
+      }
+      break;
+    }
+    default:
+      AssertFatal(false, "illegal Geographical Coordinates entry\n");
+      return false;
+      break;
+  }
+  return true;
+}
+
+static void encode_trp_info_type_response_item(F1AP_TRPInformationTypeResponseItem_t *out,
+                                               f1ap_trp_information_type_response_item_t *in)
+{
+  switch (in->present) {
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NOTHING:
+      out->present = F1AP_TRPInformationTypeResponseItem_PR_NOTHING;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PCI_NR:
+      out->present = F1AP_TRPInformationTypeResponseItem_PR_pCI_NR;
+      out->choice.pCI_NR = in->choice.pCI_NR;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NG_RAN_CGI:
+      out->present = F1AP_TRPInformationTypeResponseItem_PR_nG_RAN_CGI;
+      asn1cCalloc(out->choice.nG_RAN_CGI, nG_RAN_CGI);
+      MCC_MNC_TO_PLMNID(in->choice.nG_RAN_CGI.plmn.mcc,
+                        in->choice.nG_RAN_CGI.plmn.mnc,
+                        in->choice.nG_RAN_CGI.plmn.mnc_digit_length,
+                        &(nG_RAN_CGI->pLMN_Identity));
+      NR_CELL_ID_TO_BIT_STRING(in->choice.nG_RAN_CGI.nr_cellid, &(nG_RAN_CGI->nRCellIdentity));
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NRARFCN:
+      out->present = F1AP_TRPInformationTypeResponseItem_PR_nRARFCN;
+      out->choice.nRARFCN = in->choice.nRARFCN;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PRSCONFIGURATION:
+      out->present = F1AP_TRPInformationTypeResponseItem_PR_pRSConfiguration;
+      AssertFatal(false, "TRP information type response item PRS configuration unsupported\n");
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SSBINFORMATION:
+      out->present = F1AP_TRPInformationTypeResponseItem_PR_sSBinformation;
+      AssertFatal(false, "TRP information type response item SSB Information unsupported\n");
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SFNINITIALISATIONTIME:
+      out->present = F1AP_TRPInformationTypeResponseItem_PR_sFNInitialisationTime;
+      AssertFatal(false, "TRP information type response item SFN Initialization Time unsupported\n");
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SPATIALDIRECTIONINFORMATION:
+      out->present = F1AP_TRPInformationTypeResponseItem_PR_spatialDirectionInformation;
+      AssertFatal(false, "TRP information type response item Spatial Direction Information unsupported\n");
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_GEOGRAPHICALCOORDINATES:
+      out->present = F1AP_TRPInformationTypeResponseItem_PR_geographicalCoordinates;
+      asn1cCalloc(out->choice.geographicalCoordinates, f1_geo_coord);
+      f1ap_geographical_coordinates_t geo_coord = in->choice.geographicalCoordinates;
+      encode_geographical_coordinates(f1_geo_coord, &geo_coord);
+      break;
+    default:
+      AssertFatal(false, "received illegal trp information type response item %d\n", in->present);
+      break;
+  }
+}
+
+static bool decode_trp_info_type_response_item(F1AP_TRPInformationTypeResponseItem_t *in,
+                                               f1ap_trp_information_type_response_item_t *out)
+{
+  switch (in->present) {
+    case F1AP_TRPInformationTypeResponseItem_PR_NOTHING:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NOTHING;
+      break;
+    case F1AP_TRPInformationTypeResponseItem_PR_pCI_NR:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PCI_NR;
+      out->choice.pCI_NR = in->choice.pCI_NR;
+      break;
+    case F1AP_TRPInformationTypeResponseItem_PR_nG_RAN_CGI:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NG_RAN_CGI;
+      // NR CGI (M)
+      PLMNID_TO_MCC_MNC(&(in->choice.nG_RAN_CGI->pLMN_Identity),
+                        out->choice.nG_RAN_CGI.plmn.mcc,
+                        out->choice.nG_RAN_CGI.plmn.mnc,
+                        out->choice.nG_RAN_CGI.plmn.mnc_digit_length);
+      // NR Cell Identity (M)
+      BIT_STRING_TO_NR_CELL_IDENTITY(&in->choice.nG_RAN_CGI->nRCellIdentity, out->choice.nG_RAN_CGI.nr_cellid);
+      break;
+    case F1AP_TRPInformationTypeResponseItem_PR_nRARFCN:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NRARFCN;
+      out->choice.nRARFCN = in->choice.nRARFCN;
+      break;
+    case F1AP_TRPInformationTypeResponseItem_PR_pRSConfiguration:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PRSCONFIGURATION;
+      PRINT_ERROR("TRP information type response item PRS configuration unsupported\n");
+      return false;
+      break;
+    case F1AP_TRPInformationTypeResponseItem_PR_sSBinformation:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SSBINFORMATION;
+      PRINT_ERROR("TRP information type response item SSB Information unsupported\n");
+      return false;
+      break;
+    case F1AP_TRPInformationTypeResponseItem_PR_sFNInitialisationTime:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SFNINITIALISATIONTIME;
+      PRINT_ERROR("TRP information type response item SFN Initialization Time unsupported\n");
+      return false;
+      break;
+    case F1AP_TRPInformationTypeResponseItem_PR_spatialDirectionInformation:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SPATIALDIRECTIONINFORMATION;
+      PRINT_ERROR("TRP information type response item Spatial Direction Information unsupported\n");
+      return false;
+      break;
+    case F1AP_TRPInformationTypeResponseItem_PR_geographicalCoordinates:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_GEOGRAPHICALCOORDINATES;
+      _F1_CHECK_EXP(decode_geographical_coordinates(in->choice.geographicalCoordinates, &out->choice.geographicalCoordinates));
+      break;
+    default:
+      PRINT_ERROR("received illegal trp information type response item %d\n", in->present);
+      return false;
+      break;
+  }
+  return true;
+}
+
+static bool cp_trp_info_type_response_item(f1ap_trp_information_type_response_item_t *in,
+                                           f1ap_trp_information_type_response_item_t *out)
+{
+  switch (in->present) {
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NOTHING:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NOTHING;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PCI_NR:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PCI_NR;
+      out->choice.pCI_NR = in->choice.pCI_NR;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NG_RAN_CGI:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NG_RAN_CGI;
+      out->choice.nG_RAN_CGI.plmn.mcc = in->choice.nG_RAN_CGI.plmn.mcc;
+      out->choice.nG_RAN_CGI.plmn.mnc = in->choice.nG_RAN_CGI.plmn.mnc;
+      out->choice.nG_RAN_CGI.plmn.mnc_digit_length = in->choice.nG_RAN_CGI.plmn.mnc_digit_length;
+      out->choice.nG_RAN_CGI.nr_cellid = in->choice.nG_RAN_CGI.nr_cellid;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NRARFCN:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NRARFCN;
+      out->choice.nRARFCN = in->choice.nRARFCN;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PRSCONFIGURATION:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PRSCONFIGURATION;
+      PRINT_ERROR("TRP information type response item PRS configuration unsupported\n");
+      return false;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SSBINFORMATION:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SSBINFORMATION;
+      PRINT_ERROR("TRP information type response item SSB Information unsupported\n");
+      return false;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SFNINITIALISATIONTIME:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SFNINITIALISATIONTIME;
+      PRINT_ERROR("TRP information type response item SFN Initialization Time unsupported\n");
+      return false;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SPATIALDIRECTIONINFORMATION:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SPATIALDIRECTIONINFORMATION;
+      PRINT_ERROR("TRP information type response item Spatial Direction Information unsupported\n");
+      return false;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_GEOGRAPHICALCOORDINATES:
+      out->present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_GEOGRAPHICALCOORDINATES;
+      _F1_CHECK_EXP(cp_geographical_coordinates(&in->choice.geographicalCoordinates, &out->choice.geographicalCoordinates));
+      break;
+    default:
+      PRINT_ERROR("received illegal trp information type response item %d\n", in->present);
+      return false;
+      break;
+  }
+  return true;
+}
+
+static bool eq_trp_info_type_response_item(f1ap_trp_information_type_response_item_t *in,
+                                           f1ap_trp_information_type_response_item_t *out)
+{
+  _F1_EQ_CHECK_INT(in->present, out->present);
+  switch (in->present) {
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NOTHING:
+      // nothing to check
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PCI_NR:
+      _F1_EQ_CHECK_INT(in->choice.pCI_NR, out->choice.pCI_NR);
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NG_RAN_CGI:
+      _F1_EQ_CHECK_INT(in->choice.nG_RAN_CGI.plmn.mcc, out->choice.nG_RAN_CGI.plmn.mcc);
+      _F1_EQ_CHECK_INT(in->choice.nG_RAN_CGI.plmn.mnc, out->choice.nG_RAN_CGI.plmn.mnc);
+      _F1_EQ_CHECK_INT(in->choice.nG_RAN_CGI.plmn.mnc_digit_length, out->choice.nG_RAN_CGI.plmn.mnc_digit_length);
+      _F1_EQ_CHECK_LONG(in->choice.nG_RAN_CGI.nr_cellid, out->choice.nG_RAN_CGI.nr_cellid);
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NRARFCN:
+      _F1_EQ_CHECK_INT(in->choice.nRARFCN, out->choice.nRARFCN);
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PRSCONFIGURATION:
+      PRINT_ERROR("TRP information type response item PRS configuration unsupported\n");
+      return false;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SSBINFORMATION:
+      PRINT_ERROR("TRP information type response item SSB Information unsupported\n");
+      return false;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SFNINITIALISATIONTIME:
+      PRINT_ERROR("TRP information type response item SFN Initialization Time unsupported\n");
+      return false;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SPATIALDIRECTIONINFORMATION:
+      PRINT_ERROR("TRP information type response item Spatial Direction Information unsupported\n");
+      return false;
+      break;
+    case F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_GEOGRAPHICALCOORDINATES:
+      _F1_CHECK_EXP(eq_geographical_coordinates(&in->choice.geographicalCoordinates, &out->choice.geographicalCoordinates));
+      break;
+    default:
+      PRINT_ERROR("received illegal trp information type response item %d\n", in->present);
+      return false;
+      break;
+  }
+  return true;
+}
+
 /**
  * @brief Encode F1 positioning information request to ASN.1
  */
@@ -3403,4 +4155,222 @@ void free_trp_information_req(f1ap_trp_information_req_t *msg)
     free(msg->trp_list.TRPListItem);
   }
   free(msg->trp_information_type_list.trp_information_type_item);
+}
+
+/**
+ * @brief Encode F1 TRP information response to ASN.1
+ */
+F1AP_F1AP_PDU_t *encode_trp_information_resp(const f1ap_trp_information_resp_t *msg)
+{
+  F1AP_F1AP_PDU_t *pdu = calloc_or_fail(1, sizeof(*pdu));
+
+  /* Message Type */
+  pdu->present = F1AP_F1AP_PDU_PR_successfulOutcome;
+  asn1cCalloc(pdu->choice.successfulOutcome, tmp);
+  tmp->procedureCode = F1AP_ProcedureCode_id_TRPInformationExchange;
+  tmp->criticality = F1AP_Criticality_reject;
+  tmp->value.present = F1AP_SuccessfulOutcome__value_PR_TRPInformationResponse;
+  F1AP_TRPInformationResponse_t *out = &tmp->value.choice.TRPInformationResponse;
+
+  /* mandatory : TransactionID */
+  asn1cSequenceAdd(out->protocolIEs.list, F1AP_TRPInformationResponseIEs_t, ie1);
+  ie1->id = F1AP_ProtocolIE_ID_id_TransactionID;
+  ie1->criticality = F1AP_Criticality_reject;
+  ie1->value.present = F1AP_TRPInformationResponseIEs__value_PR_TransactionID;
+  ie1->value.choice.TransactionID = msg->transaction_id;
+
+  /* mandatory : TRPInformationList */
+  // Supported : NR PCI, NG-RAN CGI, NR ARFCN, Geogarphical Coordinates
+  asn1cSequenceAdd(out->protocolIEs.list, F1AP_TRPInformationResponseIEs_t, ie3);
+  ie3->id = F1AP_ProtocolIE_ID_id_TRPInformationListTRPResp;
+  ie3->criticality = F1AP_Criticality_ignore;
+  ie3->value.present = F1AP_TRPInformationResponseIEs__value_PR_TRPInformationListTRPResp;
+  uint32_t trp_info_item_len = msg->trp_information_list.trp_information_item_length;
+  for (int i = 0; i < trp_info_item_len; i++) {
+    // TRPInformationItem (M)
+    asn1cSequenceAdd(ie3->value.choice.TRPInformationListTRPResp.list, F1AP_TRPInformationItemTRPResp_t, trpinfolist);
+    trpinfolist->id = F1AP_ProtocolIE_ID_id_TRPInformationItem;
+    trpinfolist->criticality = F1AP_Criticality_ignore;
+    trpinfolist->value.present = F1AP_TRPInformationItemTRPResp__value_PR_TRPInformationItem;
+    F1AP_TRPInformationItem_t *trp_info_item = &trpinfolist->value.choice.TRPInformationItem;
+    F1AP_TRPInformation_t *trp_info = &trp_info_item->tRPInformation;
+    f1ap_trp_information_t *tRPInformation = &msg->trp_information_list.trp_information_item[i].tRPInformation;
+    trp_info->tRPID = tRPInformation->tRPID;
+
+    f1ap_trp_information_type_response_list_t *tRPInformationTypeResponseList = &tRPInformation->tRPInformationTypeResponseList;
+    uint8_t trp_info_type_resp_item_len = tRPInformationTypeResponseList->trp_information_type_response_item_length;
+
+    for (int j = 0; j < trp_info_type_resp_item_len; j++) {
+      asn1cSequenceAdd(trp_info->tRPInformationTypeResponseList, F1AP_TRPInformationTypeResponseItem_t, trp_info_type_resp_item);
+      encode_trp_info_type_response_item(trp_info_type_resp_item,
+                                         &tRPInformationTypeResponseList->trp_information_type_response_item[j]);
+    }
+  }
+
+  return pdu;
+}
+
+/**
+ * @brief Decode F1 TRP information response
+ */
+bool decode_trp_information_resp(const F1AP_F1AP_PDU_t *pdu, f1ap_trp_information_resp_t *out)
+{
+  DevAssert(out != NULL);
+  memset(out, 0, sizeof(*out));
+
+  F1AP_TRPInformationResponse_t *in = &pdu->choice.successfulOutcome->value.choice.TRPInformationResponse;
+  F1AP_TRPInformationResponseIEs_t *ie;
+
+  F1AP_LIB_FIND_IE(F1AP_TRPInformationResponseIEs_t, ie, &in->protocolIEs.list, F1AP_ProtocolIE_ID_id_TransactionID, true);
+  F1AP_LIB_FIND_IE(F1AP_TRPInformationResponseIEs_t,
+                   ie,
+                   &in->protocolIEs.list,
+                   F1AP_ProtocolIE_ID_id_TRPInformationListTRPResp,
+                   true);
+
+  for (int i = 0; i < in->protocolIEs.list.count; ++i) {
+    ie = in->protocolIEs.list.array[i];
+    AssertError(ie != NULL, return false, "in->protocolIEs.list.array[i] is NULL");
+    switch (ie->id) {
+      case F1AP_ProtocolIE_ID_id_TransactionID:
+        _F1_EQ_CHECK_INT(ie->value.present, F1AP_TRPInformationResponseIEs__value_PR_TransactionID);
+        out->transaction_id = ie->value.choice.TransactionID;
+        break;
+      case F1AP_ProtocolIE_ID_id_TRPInformationListTRPResp:
+        _F1_EQ_CHECK_INT(ie->value.present, F1AP_TRPInformationResponseIEs__value_PR_TRPInformationListTRPResp);
+        uint32_t trp_info_item_length = ie->value.choice.TRPInformationListTRPResp.list.count;
+        AssertError(trp_info_item_length > 0, return false, "at least 1 TRP Information Item must be present");
+        out->trp_information_list.trp_information_item_length = trp_info_item_length;
+        f1ap_trp_information_item_t *trp_info_item = calloc_or_fail(trp_info_item_length, sizeof(*trp_info_item));
+        out->trp_information_list.trp_information_item = trp_info_item;
+        for (int i = 0; i < trp_info_item_length; i++) {
+          F1AP_TRPInformationItemTRPResp_t *f1_trpinfolist =
+              (F1AP_TRPInformationItemTRPResp_t *)ie->value.choice.TRPInformationListTRPResp.list.array[i];
+          _F1_EQ_CHECK_LONG(f1_trpinfolist->id, F1AP_ProtocolIE_ID_id_TRPInformationItem);
+          _F1_EQ_CHECK_INT(f1_trpinfolist->value.present, F1AP_TRPInformationItemTRPResp__value_PR_TRPInformationItem);
+          F1AP_TRPInformationItem_t *f1_trp_info_item = &f1_trpinfolist->value.choice.TRPInformationItem;
+          F1AP_TRPInformation_t *f1_trp_info = &f1_trp_info_item->tRPInformation;
+          trp_info_item[i].tRPInformation.tRPID = f1_trp_info->tRPID;
+
+          F1AP_TRPInformationTypeResponseList_t *f1_trp_info_type_resp_list =
+              (F1AP_TRPInformationTypeResponseList_t *)&f1_trp_info->tRPInformationTypeResponseList;
+
+          uint8_t trp_info_type_resp_item_len = f1_trp_info_type_resp_list->list.count;
+          AssertError(trp_info_type_resp_item_len > 0,
+                      return false,
+                      "at least 1 TRP Information type response Item must be present");
+          trp_info_item[i].tRPInformation.tRPInformationTypeResponseList.trp_information_type_response_item_length =
+              trp_info_type_resp_item_len;
+
+          f1ap_trp_information_type_response_item_t *trp_info_type_resp_item =
+              calloc_or_fail(trp_info_type_resp_item_len, sizeof(*trp_info_type_resp_item));
+          trp_info_item[i].tRPInformation.tRPInformationTypeResponseList.trp_information_type_response_item =
+              trp_info_type_resp_item;
+          for (int j = 0; j < trp_info_type_resp_item_len; j++) {
+            _F1_CHECK_EXP(
+                decode_trp_info_type_response_item(f1_trp_info_type_resp_list->list.array[j], &trp_info_type_resp_item[j]));
+          }
+        }
+        break;
+      case F1AP_ProtocolIE_ID_id_CriticalityDiagnostics:
+        PRINT_ERROR("F1AP_ProtocolIE_ID_id %ld not handled, skipping\n", ie->id);
+        break;
+      default:
+        PRINT_ERROR("F1AP_ProtocolIE_ID_id %ld unknown, skipping\n", ie->id);
+        break;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * @brief F1 TRP information response deep copy
+ */
+f1ap_trp_information_resp_t cp_trp_information_resp(const f1ap_trp_information_resp_t *orig)
+{
+  /* copy all mandatory fields that are not dynamic memory */
+  f1ap_trp_information_resp_t cp = {
+      .transaction_id = orig->transaction_id,
+  };
+
+  uint32_t trp_info_item_length = orig->trp_information_list.trp_information_item_length;
+  AssertFatal(trp_info_item_length > 0, "at least 1 TRP Information Item must be present\n");
+  cp.trp_information_list.trp_information_item_length = trp_info_item_length;
+  cp.trp_information_list.trp_information_item =
+      calloc_or_fail(trp_info_item_length, sizeof(*cp.trp_information_list.trp_information_item));
+
+  f1ap_trp_information_item_t *trp_information_item_cp = cp.trp_information_list.trp_information_item;
+  f1ap_trp_information_item_t *trp_information_item_orig = orig->trp_information_list.trp_information_item;
+
+  for (int i = 0; i < trp_info_item_length; i++) {
+    uint8_t trp_info_type_resp_item_len =
+        trp_information_item_orig[i].tRPInformation.tRPInformationTypeResponseList.trp_information_type_response_item_length;
+    AssertFatal(trp_info_type_resp_item_len > 0, "at least 1 TRP Information type response Item must be present\n");
+
+    f1ap_trp_information_t *tRPInformation_cp = &trp_information_item_cp[i].tRPInformation;
+    f1ap_trp_information_t *tRPInformation_orig = &trp_information_item_orig[i].tRPInformation;
+    tRPInformation_cp->tRPID = tRPInformation_orig->tRPID;
+
+    f1ap_trp_information_type_response_list_t *tRPInformationTypeResponseList_cp =
+        &tRPInformation_cp->tRPInformationTypeResponseList;
+    f1ap_trp_information_type_response_list_t *tRPInformationTypeResponseList_orig =
+        &tRPInformation_orig->tRPInformationTypeResponseList;
+    tRPInformationTypeResponseList_cp->trp_information_type_response_item_length = trp_info_type_resp_item_len;
+    tRPInformationTypeResponseList_cp->trp_information_type_response_item =
+        calloc_or_fail(trp_info_type_resp_item_len, sizeof(*tRPInformationTypeResponseList_cp->trp_information_type_response_item));
+    for (int j = 0; j < trp_info_type_resp_item_len; j++) {
+      bool ret = cp_trp_info_type_response_item(&tRPInformationTypeResponseList_orig->trp_information_type_response_item[j],
+                                                &tRPInformationTypeResponseList_cp->trp_information_type_response_item[j]);
+      AssertFatal(ret, "copy TRP information type response item failed\n");
+    }
+  }
+
+  return cp;
+}
+
+/**
+ * @brief F1 TRP information response equality check
+ */
+bool eq_trp_information_resp(const f1ap_trp_information_resp_t *a, const f1ap_trp_information_resp_t *b)
+{
+  _F1_EQ_CHECK_INT(a->transaction_id, b->transaction_id);
+
+  _F1_EQ_CHECK_INT(a->trp_information_list.trp_information_item_length, b->trp_information_list.trp_information_item_length);
+  uint32_t trp_info_item_length = a->trp_information_list.trp_information_item_length;
+  AssertError(trp_info_item_length > 0, return false, "at least 1 TRP Information Item must be present\n");
+
+  f1ap_trp_information_item_t *trp_information_item_a = a->trp_information_list.trp_information_item;
+  f1ap_trp_information_item_t *trp_information_item_b = b->trp_information_list.trp_information_item;
+
+  for (int i = 0; i < trp_info_item_length; i++) {
+    f1ap_trp_information_t *tRPInformation_a = &trp_information_item_a[i].tRPInformation;
+    f1ap_trp_information_t *tRPInformation_b = &trp_information_item_b[i].tRPInformation;
+    _F1_EQ_CHECK_INT(tRPInformation_a->tRPInformationTypeResponseList.trp_information_type_response_item_length,
+                     tRPInformation_b->tRPInformationTypeResponseList.trp_information_type_response_item_length);
+    uint8_t trp_info_type_resp_item_len =
+        tRPInformation_a->tRPInformationTypeResponseList.trp_information_type_response_item_length;
+    AssertError(trp_info_type_resp_item_len > 0, return false, "at least 1 TRP Information type response Item must be present\n");
+    _F1_EQ_CHECK_INT(tRPInformation_a->tRPID, tRPInformation_b->tRPID);
+    for (int j = 0; j < trp_info_type_resp_item_len; j++) {
+      _F1_CHECK_EXP(
+          eq_trp_info_type_response_item(&tRPInformation_a->tRPInformationTypeResponseList.trp_information_type_response_item[j],
+                                         &tRPInformation_b->tRPInformationTypeResponseList.trp_information_type_response_item[j]));
+    }
+  }
+
+  return true;
+}
+
+/**
+ * @brief Free Allocated F1 TRP information response
+ */
+void free_trp_information_resp(f1ap_trp_information_resp_t *msg)
+{
+  uint32_t trp_info_item_length = msg->trp_information_list.trp_information_item_length;
+  for (int i = 0; i < trp_info_item_length; i++) {
+    free(msg->trp_information_list.trp_information_item[i]
+             .tRPInformation.tRPInformationTypeResponseList.trp_information_type_response_item);
+  }
+  free(msg->trp_information_list.trp_information_item);
 }

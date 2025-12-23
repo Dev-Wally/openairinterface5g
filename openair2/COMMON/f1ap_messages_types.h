@@ -1131,6 +1131,187 @@ typedef struct f1ap_trp_information_type_list_s {
   uint8_t trp_information_type_list_length;
 } f1ap_trp_information_type_list_t;
 
+typedef struct f1ap_access_point_position_s {
+  long latitudeSign;
+  long latitude;
+  long longitude;
+  long directionOfAltitude;
+  long altitude;
+  long uncertaintySemi_major;
+  long uncertaintySemi_minor;
+  long orientationOfMajorAxis;
+  long uncertaintyAltitude;
+  long confidence;
+} f1ap_access_point_position_t;
+
+typedef struct f1ap_ngran_high_accuracy_access_point_position_s {
+  long latitude;
+  long longitude;
+  long altitude;
+  long uncertaintySemi_major;
+  long uncertaintySemi_minor;
+  long orientationOfMajorAxis;
+  long horizontalConfidence;
+  long uncertaintyAltitude;
+  long verticalConfidence;
+} f1ap_ngran_high_accuracy_access_point_position_t;
+
+typedef union f1ap_trp_position_direct_accuracy_c {
+  f1ap_access_point_position_t tRPPosition;
+  f1ap_ngran_high_accuracy_access_point_position_t tRPHAposition;
+} f1ap_trp_position_direct_accuracy_u;
+
+typedef enum f1ap_trp_position_direct_accuracy_e {
+  F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_NOTHING,
+  F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPPOSITION,
+  F1AP_TRP_POSITION_DIRECT_ACCURACY_PR_TRPHAPOSITION
+} f1ap_trp_position_direct_accuracy_pr;
+
+typedef struct f1ap_trp_position_direct_accuracy_s {
+  f1ap_trp_position_direct_accuracy_pr present;
+  f1ap_trp_position_direct_accuracy_u choice;
+} f1ap_trp_position_direct_accuracy_t;
+
+typedef struct f1ap_trp_position_direct_s {
+  f1ap_trp_position_direct_accuracy_t accuracy;
+} f1ap_trp_position_direct_t;
+
+typedef enum f1ap_reference_point_e {
+  F1AP_REFERENCE_POINT_PR_NOTHING,
+  F1AP_REFERENCE_POINT_PR_COORDINATEID,
+  F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATE,
+  F1AP_REFERENCE_POINT_PR_REFERENCEPOINTCOORDINATEHA
+} f1ap_reference_point_pr;
+
+typedef union f1ap_reference_point_c {
+  long coordinateID;
+  f1ap_access_point_position_t referencePointCoordinate;
+  f1ap_ngran_high_accuracy_access_point_position_t referencePointCoordinateHA;
+} f1ap_reference_point_u;
+
+typedef struct f1ap_reference_point_s {
+  f1ap_reference_point_pr present;
+  f1ap_reference_point_u choice;
+} f1ap_reference_point_t;
+
+typedef struct f1ap_location_uncertainty_s {
+  long horizontalUncertainty;
+  long horizontalConfidence;
+  long verticalUncertainty;
+  long verticalConfidence;
+} f1ap_location_uncertainty_t;
+
+typedef struct f1ap_relative_geodetic_location_s {
+  long milli_Arc_SecondUnits;
+  long heightUnits;
+  long deltaLatitude;
+  long deltaLongitude;
+  long deltaHeight;
+  f1ap_location_uncertainty_t locationUncertainty;
+} f1ap_relative_geodetic_location_t;
+
+typedef struct f1ap_relative_cartesian_location_s {
+  long xYZunit;
+  long xvalue;
+  long yvalue;
+  long zvalue;
+  f1ap_location_uncertainty_t locationUncertainty;
+} f1ap_relative_cartesian_location_t;
+
+typedef union f1ap_trp_reference_point_type_c {
+  f1ap_relative_geodetic_location_t tRPPositionRelativeGeodetic;
+  f1ap_relative_cartesian_location_t tRPPositionRelativeCartesian;
+} f1ap_trp_reference_point_type_u;
+
+typedef enum f1ap_trp_reference_point_type_e {
+  F1AP_TRP_REFERENCE_POINT_TYPE_PR_NOTHING,
+  F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_GEODETIC,
+  F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_CARTESIAN
+} f1ap_trp_reference_point_type_pr;
+
+typedef struct f1ap_trp_reference_point_type_t {
+  f1ap_trp_reference_point_type_pr present;
+  f1ap_trp_reference_point_type_u choice;
+} f1ap_trp_reference_point_type_t;
+
+typedef struct f1ap_trp_position_referenced_t {
+  f1ap_reference_point_t referencePoint;
+  f1ap_trp_reference_point_type_t referencePointType;
+} f1ap_trp_position_referenced_t;
+
+typedef union f1ap_trp_position_definition_type_c {
+  f1ap_trp_position_direct_t direct;
+  f1ap_trp_position_referenced_t referenced;
+} f1ap_trp_position_definition_type_u;
+
+typedef enum f1ap_trp_position_definition_type_e {
+  F1AP_TRP_POSITION_DEFINITION_TYPE_PR_NOTHING,
+  F1AP_TRP_POSITION_DEFINITION_TYPE_PR_DIRECT,
+  F1AP_TRP_POSITION_DEFINITION_TYPE_PR_REFERENCED
+} f1ap_trp_position_definition_type_pr;
+
+typedef struct f1ap_trp_position_definition_type_s {
+  f1ap_trp_position_definition_type_u choice;
+  f1ap_trp_position_definition_type_pr present;
+} f1ap_trp_position_definition_type_t;
+
+typedef struct f1ap_geographical_coordinates_s {
+  f1ap_trp_position_definition_type_t tRPPositionDefinitionType;
+  // f1ap_dl_prs_resource_coordinates_t dLPRSResourceCoordinates;
+} f1ap_geographical_coordinates_t;
+
+typedef struct f1ap_ng_ran_cgi_s {
+  plmn_id_t plmn;
+  uint64_t nr_cellid;
+} f1ap_ng_ran_cgi_t;
+
+typedef union f1ap_trp_information_type_response_item_c {
+  uint16_t pCI_NR;
+  f1ap_ng_ran_cgi_t nG_RAN_CGI;
+  uint32_t nRARFCN;
+  // f1ap_prs_configuration_t pRSConfiguration;
+  // f1ap_ssb_information_t sSBinformation;
+  // bit_string_t sFNInitialisationTime;
+  // f1ap_spatial_direction_information_t spatialDirectionInformation;
+  f1ap_geographical_coordinates_t geographicalCoordinates;
+} f1ap_trp_information_type_response_item_u;
+
+typedef enum f1ap_trp_information_type_response_item_e {
+  F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NOTHING,
+  F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PCI_NR,
+  F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NG_RAN_CGI,
+  F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NRARFCN,
+  F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PRSCONFIGURATION,
+  F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SSBINFORMATION,
+  F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SFNINITIALISATIONTIME,
+  F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_SPATIALDIRECTIONINFORMATION,
+  F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_GEOGRAPHICALCOORDINATES
+} f1ap_trp_information_type_response_item_pr;
+
+typedef struct f1ap_trp_information_type_response_item_s {
+  f1ap_trp_information_type_response_item_pr present;
+  f1ap_trp_information_type_response_item_u choice;
+} f1ap_trp_information_type_response_item_t;
+
+typedef struct f1ap_trp_information_type_response_list_s {
+  f1ap_trp_information_type_response_item_t *trp_information_type_response_item;
+  uint8_t trp_information_type_response_item_length;
+} f1ap_trp_information_type_response_list_t;
+
+typedef struct f1ap_trp_information_s {
+  uint32_t tRPID;
+  f1ap_trp_information_type_response_list_t tRPInformationTypeResponseList;
+} f1ap_trp_information_t;
+
+typedef struct f1ap_trp_information_item_s {
+  f1ap_trp_information_t tRPInformation;
+} f1ap_trp_information_item_t;
+
+typedef struct f1ap_trp_information_list_s {
+  f1ap_trp_information_item_t *trp_information_item;
+  uint32_t trp_information_item_length;
+} f1ap_trp_information_list_t;
+
 typedef struct f1ap_positioning_information_req_s {
   // IE 9.3.1.4 (mandatory)
   uint32_t gNB_CU_ue_id;
@@ -1212,5 +1393,12 @@ typedef struct f1ap_trp_information_req_s {
   // mandatory
   f1ap_trp_information_type_list_t trp_information_type_list;
 } f1ap_trp_information_req_t;
+
+typedef struct f1ap_trp_information_resp_s {
+  // IE 9.3.1.23 (mandatory)
+  uint8_t transaction_id;
+  // mandatory
+  f1ap_trp_information_list_t trp_information_list;
+} f1ap_trp_information_resp_t;
 
 #endif /* F1AP_MESSAGES_TYPES_H_ */
