@@ -383,6 +383,8 @@ void calibrationScope(OAI_phy_scope_t  *form) {
   pthread_mutex_lock(&form->context->rxMutex);
   memcpy(form->timeDomain, form->context->samplesRx[0], len * sizeof(*form->timeDomain));
   pthread_mutex_unlock(&form->context->rxMutex);
+  for (int i = 0; i < len; i++)
+    form->timeDomain[i] = (scopeSample_t){form->timeDomain[i].r, form->timeDomain[i].i};
   dft(get_dft(len), (int16_t *)form->timeDomain, (int16_t *)form->freqDomain, 1);
 
   int i = 0;

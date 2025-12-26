@@ -31,7 +31,7 @@ void nfapi_setmode(nfapi_mode_t nfapi_mode) {}
 void set_taus_seed(unsigned int seed_init){};
 
 // configmodule_interface_t *uniqCfg = NULL;
-const int tx_ahead = DFT * 7;
+const int tx_ahead = DFT * 10;
 openair0_timestamp rx_timestamp = 0;
 openair0_timestamp tx_timestamp = 0;
 pthread_cond_t tx_trig;

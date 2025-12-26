@@ -221,7 +221,7 @@ void nr_scan_ssb(void *arg)
 
     ssbInfo->ssbOffset = sync_pos - fp->nb_prefix_samples;
 
-#ifdef DEBUG_INITIAL_SYNCH
+#if 1
     LOG_I(PHY, "Initial sync : Estimated PSS position %d, Nid2 %d, ssb offset %d\n", sync_pos, nid2, ssbInfo->ssbOffset);
 #endif
     /* check that SSS/PBCH block is continuous inside the received buffer */
