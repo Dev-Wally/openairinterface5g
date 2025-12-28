@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <stdatomic.h>
 #include "xran_fh_o_du.h"
 #include "xran_compression.h"
 #include "armral_bfp_compression.h"
@@ -47,6 +48,9 @@
 #if OAI_FHI72_USE_POLLING
 #define USE_POLLING
 #endif
+
+
+atomic_int xran_queue_length = 0;
 
 // Declare variable useful for the send buffer function
 volatile bool first_call_set = false;
@@ -136,6 +140,7 @@ void oai_xran_fh_rx_callback(void *pCallbackTag, xran_status_t status)
       info->sl = slot2;
       info->f = frame;
       LOG_D(HW, "Push %d.%d.%d (slot %d, subframe %d,last_slot %d)\n", frame, info->sl, slot, ru_id, subframe, last_slot);
+      atomic_fetch_add(&xran_queue_length, 1);
       pushNotifiedFIFO(&oran_sync_fifo, req);
 #else
       LOG_D(HW, "Writing %d.%d.%d (slot %d, subframe %d,last_slot %d)\n", frame, slot2, ru_id, slot, subframe, last_slot);
@@ -296,21 +301,16 @@ int xran_fh_rx_read_slot(ru_info_t *ru, int *frame, int *slot)
 #ifndef USE_POLLING
   // pull next even from oran_sync_fifo
   notifiedFIFO_elt_t *res = pullNotifiedFIFO(&oran_sync_fifo);
-
-  notifiedFIFO_elt_t *f;
-  while ((f = pollNotifiedFIFO(&oran_sync_fifo)) != NULL) {
-    oran_sync_info_t *old_info = NotifiedFifoData(res);
-    oran_sync_info_t *new_info = NotifiedFifoData(f);
-    LOG_E(HW, "Detected double sync message %d.%d => %d.%d\n", old_info->f, old_info->sl, new_info->f, new_info->sl);
-    delNotifiedFIFO_elt(res);
-    res = f;
-  }
-
   oran_sync_info_t *info = NotifiedFifoData(res);
 
   *slot = info->sl;
   *frame = info->f;
   delNotifiedFIFO_elt(res);
+
+  atomic_fetch_sub(&xran_queue_length, 1);
+  if (xran_queue_length >0) {
+    LOG_E(HW, "TTI processing delay detected, xran_queue_length: %d, %d.%d\n", xran_queue_length, info->f, info->sl);
+  }
 #else
   *slot = oran_sync_info.sl;
   *frame = oran_sync_info.f;
