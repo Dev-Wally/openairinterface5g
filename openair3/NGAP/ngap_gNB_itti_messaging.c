@@ -103,3 +103,21 @@ void ngap_gNB_itti_send_downlink_ue_associated_nrppa(instance_t instance,
 
   itti_send_msg_to_task(TASK_NRPPA, instance, msg);
 }
+
+void ngap_gNB_itti_send_downlink_non_ue_associated_nrppa(instance_t instance,
+                                                         uint8_t *routingId_buffer,
+                                                         uint32_t routingId_buffer_length,
+                                                         uint8_t *nrppa_pdu,
+                                                         uint32_t nrppa_pdu_length)
+{
+  MessageDef *msg = itti_alloc_new_message(TASK_NGAP, 0, NGAP_DOWNLINKNONUEASSOCIATEDNRPPA);
+  ngap_downlink_non_ue_associated_nrppa_t *dl_non_ue_assoc_nrppa = &NGAP_DOWNLINKNONUEASSOCIATEDNRPPA(msg);
+
+  // Routing ID
+  dl_non_ue_assoc_nrppa->routing_id = create_byte_array(routingId_buffer_length, routingId_buffer);
+
+  // NRPPa PDU
+  dl_non_ue_assoc_nrppa->nrppa_pdu = create_byte_array(nrppa_pdu_length, nrppa_pdu);
+
+  itti_send_msg_to_task(TASK_NRPPA, instance, msg);
+}

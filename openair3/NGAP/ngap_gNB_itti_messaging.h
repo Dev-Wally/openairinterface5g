@@ -52,4 +52,10 @@ void ngap_gNB_itti_send_downlink_ue_associated_nrppa(instance_t instance,
                                                      uint8_t *nrppa_pdu,
                                                      uint32_t nrppa_pdu_length);
 
+void ngap_gNB_itti_send_downlink_non_ue_associated_nrppa(instance_t instance,
+                                                         uint8_t *routingId_buffer,
+                                                         uint32_t routingId_buffer_length,
+                                                         uint8_t *nrppa_pdu,
+                                                         uint32_t nrppa_pdu_length);
+
 #endif /* NGAP_GNB_ITTI_MESSAGING_H_ */
