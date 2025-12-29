@@ -81,3 +81,25 @@ void ngap_gNB_itti_send_sctp_close_association(instance_t instance, sctp_assoc_t
   itti_send_msg_to_task(TASK_SCTP, instance, message_p);
 }
 
+void ngap_gNB_itti_send_downlink_ue_associated_nrppa(instance_t instance,
+                                                     uint32_t gNB_ue_ngap_id,
+                                                     uint64_t amf_ue_ngap_id,
+                                                     uint8_t *routingId_buffer,
+                                                     uint32_t routingId_buffer_length,
+                                                     uint8_t *nrppa_pdu,
+                                                     uint32_t nrppa_pdu_length)
+{
+  MessageDef *msg = itti_alloc_new_message(TASK_NGAP, 0, NGAP_DOWNLINKUEASSOCIATEDNRPPA);
+  ngap_downlink_ue_associated_nrppa_t *dl_ue_assoc_nrppa = &NGAP_DOWNLINKUEASSOCIATEDNRPPA(msg);
+
+  dl_ue_assoc_nrppa->gNB_ue_ngap_id = gNB_ue_ngap_id;
+  dl_ue_assoc_nrppa->amf_ue_ngap_id = amf_ue_ngap_id;
+
+  // Routing ID
+  dl_ue_assoc_nrppa->routing_id = create_byte_array(routingId_buffer_length, routingId_buffer);
+
+  // NRPPa PDU
+  dl_ue_assoc_nrppa->nrppa_pdu = create_byte_array(nrppa_pdu_length, nrppa_pdu);
+
+  itti_send_msg_to_task(TASK_NRPPA, instance, msg);
+}
