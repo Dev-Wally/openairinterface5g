@@ -314,6 +314,23 @@ typedef struct {
     int32_t reserved;
 } prs_meas_t;
 
+// Configuration parameters required for 5G Positioning
+#define MAX_NUM_TRPs 8
+typedef struct {
+  //  user define TRP ids
+  uint32_t TRPIDs[MAX_NUM_TRPs];
+  // x-axis values of each TRP
+  uint32_t TRPxAxis[MAX_NUM_TRPs];
+  // x-axis values of each TRP
+  uint32_t TRPyAxis[MAX_NUM_TRPs];
+  // x-axis values of each TRP
+  uint32_t TRPzAxis[MAX_NUM_TRPs];
+  // number of TRPs max to MAX_NUM_TRPs
+  uint8_t NumTRPs;
+  // Serving gNB indicator 1=yes, 0=no
+  uint8_t isServinggNB;
+} positioning_config_t;
+
 // rel16 prs k_prime table as per ts138.211 sec.7.4.1.7.2
 #define K_PRIME_TABLE_ROW_SIZE 4
 #define K_PRIME_TABLE_COL_SIZE 12

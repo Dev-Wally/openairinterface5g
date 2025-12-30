@@ -501,6 +501,8 @@ typedef struct PHY_VARS_gNB_s {
   pthread_t L1_tx_thread;
   int L1_tx_thread_core;
   void *scopeData;
+  // Parameter required for positioning
+  positioning_config_t positioning_config;
 } PHY_VARS_gNB;
 
 struct puschSymbolReqId {

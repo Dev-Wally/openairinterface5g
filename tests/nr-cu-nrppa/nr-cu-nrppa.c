@@ -21,6 +21,8 @@
 
 #include "common/oai_version.h"
 #include "common/utils/simple_executable.h"
+#include "openair2/COMMON/positioning_nr_paramdef.h"
+#include "openair1/PHY/defs_gNB.h"
 #include "executables/softmodem-common.h"
 #include "common/utils/ocp_itti/intertask_interface.h"
 #include "openair3/ocp-gtpu/gtp_itf.h"
@@ -239,6 +241,57 @@ int RCconfig_NR_NG(MessageDef *msg_p, uint32_t i)
 
 configmodule_interface_t *uniqCfg = NULL;
 
+void RCconfig_nr_positioning(void)
+{
+  positioning_config_t *positioning_config = NULL;
+  paramdef_t POSITIONING_Params[] = POSITIONING_PARAMS_DESC;
+  paramlist_def_t POSITIONING_ParamList = {CONFIG_STRING_POSITIONING_CONFIG, NULL, 0};
+  if (RC.gNB == NULL) {
+    RC.gNB = (PHY_VARS_gNB **)malloc((1 + NUMBER_OF_gNB_MAX) * sizeof(PHY_VARS_gNB *));
+    LOG_I(NR_PHY, "RC.gNB = %p\n", RC.gNB);
+    memset(RC.gNB, 0, (1 + NUMBER_OF_gNB_MAX) * sizeof(PHY_VARS_gNB *));
+  }
+
+  config_getlist(config_get_if(), &POSITIONING_ParamList, POSITIONING_Params, sizeofArray(POSITIONING_Params), NULL);
+
+  if (POSITIONING_ParamList.numelt > 0) {
+    for (int j = 0; j < RC.nb_nr_L1_inst; j++) {
+      if (RC.gNB[j] == NULL) {
+        RC.gNB[j] = (PHY_VARS_gNB *)malloc(sizeof(PHY_VARS_gNB));
+        LOG_I(NR_PHY, "RC.gNB[%d] = %p\n", j, RC.gNB[j]);
+        memset(RC.gNB[j], 0, sizeof(PHY_VARS_gNB));
+        RC.gNB[j]->Mod_id = j;
+      }
+      positioning_config = &RC.gNB[j]->positioning_config;
+      positioning_config->NumTRPs = *(POSITIONING_ParamList.paramarray[j][POSITIONING_NUM_TRPS].uptr);
+      for (int l = 0; l < POSITIONING_ParamList.paramarray[j][POSITIONING_TRP_IDS_LIST].numelt; l++) {
+        positioning_config->TRPIDs[l] = POSITIONING_ParamList.paramarray[j][POSITIONING_TRP_IDS_LIST].uptr[l];
+      }
+      for (int l = 0; l < POSITIONING_ParamList.paramarray[j][POSITIONING_TRP_X_AXIS_LIST].numelt; l++) {
+        positioning_config->TRPxAxis[l] = POSITIONING_ParamList.paramarray[j][POSITIONING_TRP_X_AXIS_LIST].uptr[l];
+      }
+      for (int l = 0; l < POSITIONING_ParamList.paramarray[j][POSITIONING_TRP_Y_AXIS_LIST].numelt; l++) {
+        positioning_config->TRPyAxis[l] = POSITIONING_ParamList.paramarray[j][POSITIONING_TRP_Y_AXIS_LIST].uptr[l];
+      }
+      for (int l = 0; l < POSITIONING_ParamList.paramarray[j][POSITIONING_TRP_Z_AXIS_LIST].numelt; l++) {
+        positioning_config->TRPzAxis[l] = POSITIONING_ParamList.paramarray[j][POSITIONING_TRP_Z_AXIS_LIST].uptr[l];
+      }
+      LOG_I(PHY, "-----------------------------------------\n");
+      LOG_I(PHY, "Positioning Config for gNB_id %d\n", j);
+      LOG_I(PHY, "-----------------------------------------\n");
+      LOG_I(PHY, "Number of TRPs \t\t%d\n", positioning_config->NumTRPs);
+      for (int i = 0; i < positioning_config->NumTRPs; i++) {
+        LOG_I(PHY, "X-axis of TRP ID %d \t\t%d\n", positioning_config->TRPIDs[i], positioning_config->TRPxAxis[i]);
+        LOG_I(PHY, "Y-axis of TRP ID %d \t\t%d\n", positioning_config->TRPIDs[i], positioning_config->TRPyAxis[i]);
+        LOG_I(PHY, "Z-axis of TRP ID %d \t\t%d\n", positioning_config->TRPIDs[i], positioning_config->TRPzAxis[i]);
+      }
+      LOG_I(PHY, "-----------------------------------------\n");
+    } // for j
+  } else {
+    LOG_I(PHY, "No " CONFIG_STRING_POSITIONING_CONFIG " configuration found..!!\n");
+  }
+}
+
 int main(int argc, char **argv)
 {
   // load the config file
@@ -265,6 +318,11 @@ int main(int argc, char **argv)
 
   LOG_I(GNB_APP, "Sending NGAP_REGISTER_GNB_REQ to TASK_NGAP\n");
   itti_send_msg_to_task(TASK_NGAP, 0, msg_p);
+
+  // Set L1 instance count to 1 for standalone tester
+  RC.nb_nr_L1_inst = 1;
+
+  RCconfig_nr_positioning();
 
   printf("TYPE <CTRL-C> TO TERMINATE\n");
   itti_wait_tasks_end(NULL);
