@@ -131,7 +131,7 @@ uint16_t SPI_read(LMScomms* dataPort, uint16_t address)
     return 0;
 }
 
-static int trx_sodera_start(openair0_device *device)
+static int trx_sodera_start(openair0_device_t *device)
 {
   sodera_t *s = (sodera_t*)device->priv;
 
@@ -182,7 +182,7 @@ static int trx_sodera_start(openair0_device *device)
   return 0;
 }
 
-static void trx_sodera_end(openair0_device *device)
+static void trx_sodera_end(openair0_device_t *device)
 {
   sodera_t *s = (sodera_t*)device->priv;
 
@@ -193,7 +193,7 @@ static void trx_sodera_end(openair0_device *device)
 
 }
 
-static int trx_sodera_write(openair0_device *device, openair0_timestamp timestamp, void **buff, int nsamps, int cc, int flags)
+static int trx_sodera_write(openair0_device_t *device, openair0_timestamp timestamp, void **buff, int nsamps, int cc, int flags)
 {
   sodera_t *s = (sodera_t*)device->priv;
 
@@ -203,7 +203,7 @@ static int trx_sodera_write(openair0_device *device, openair0_timestamp timestam
 
 #define DEBUG_READ 1
 
-static int trx_sodera_read(openair0_device *device, openair0_timestamp *ptimestamp, void **buff, int nsamps, int cc)
+static int trx_sodera_read(openair0_device_t *device, openair0_timestamp *ptimestamp, void **buff, int nsamps, int cc)
 {
    sodera_t *s = (sodera_t*)device->priv;
    int samples_received=0,i,j;
@@ -350,7 +350,7 @@ static bool is_equal(double a, double b)
   return fabs(a-b) < 1e-6;
 }
 
-int trx_sodera_set_freq(openair0_device* device, openair0_config_t *openair0_cfg, int dummy) {
+int trx_sodera_set_freq(openair0_device_t* device, openair0_config_t *openair0_cfg, int dummy) {
 
   sodera_t *s = (sodera_t*)device->priv;
 
@@ -361,7 +361,7 @@ int trx_sodera_set_freq(openair0_device* device, openair0_config_t *openair0_cfg
   
 }
 
-int openair0_set_rx_frequencies(openair0_device* device, openair0_config_t *openair0_cfg) {
+int openair0_set_rx_frequencies(openair0_device_t* device, openair0_config_t *openair0_cfg) {
 
   sodera_t *s = (sodera_t*)device->priv;
   static int first_call=1;
@@ -378,7 +378,7 @@ int openair0_set_rx_frequencies(openair0_device* device, openair0_config_t *open
   
 }
 
-int trx_sodera_set_gains(openair0_device* device, 
+int trx_sodera_set_gains(openair0_device_t* device, 
 		       openair0_config_t *openair0_cfg) {
 
   sodera_t *s = (sodera_t*)device->priv;
@@ -457,19 +457,19 @@ void set_rx_gain_offset(openair0_config_t *openair0_cfg, int chain_index,int bw_
 }
 
 
-int trx_sodera_get_stats(openair0_device* device) {
+int trx_sodera_get_stats(openair0_device_t* device) {
 
   return(0);
 
 }
-int trx_sodera_reset_stats(openair0_device* device) {
+int trx_sodera_reset_stats(openair0_device_t* device) {
 
   return(0);
 
 }
 
 
-int openair0_dev_init_sodera(openair0_device* device, openair0_config_t *openair0_cfg)
+int openair0_dev_init_sodera(openair0_device_t* device, openair0_config_t *openair0_cfg)
 {
 
   sodera_t *s=&sodera_state;

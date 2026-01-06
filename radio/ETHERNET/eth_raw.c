@@ -52,7 +52,7 @@
 //int addr_len[MAX_INST];
 //struct ifreq if_index[MAX_INST];
 
-int eth_socket_init_raw(openair0_device *device) {
+int eth_socket_init_raw(openair0_device_t *device) {
  
   eth_state_t *eth = (eth_state_t*)device->priv;
   const char *local_mac, *remote_mac;
@@ -125,7 +125,7 @@ int eth_socket_init_raw(openair0_device *device) {
 }
 
 /* 09/03/2019: fix obvious inconsistencies, but this code hasn't be tested for sure */
-int trx_eth_write_raw(openair0_device *device, openair0_timestamp timestamp, void **buff, int nsamps,int cc, int flags) {
+int trx_eth_write_raw(openair0_device_t *device, openair0_timestamp timestamp, void **buff, int nsamps,int cc, int flags) {
   
   int bytes_sent=0;
   eth_state_t *eth = (eth_state_t*)device->priv;
@@ -187,7 +187,7 @@ int trx_eth_write_raw(openair0_device *device, openair0_timestamp timestamp, voi
 
 
 
-int trx_eth_write_raw_IF4p5(openair0_device *device, openair0_timestamp timestamp, void **buff, int nsamps, int cc, int flags) {
+int trx_eth_write_raw_IF4p5(openair0_device_t *device, openair0_timestamp timestamp, void **buff, int nsamps, int cc, int flags) {
 
   int nblocks = nsamps;  
   int bytes_sent = 0;
@@ -230,7 +230,7 @@ int trx_eth_write_raw_IF4p5(openair0_device *device, openair0_timestamp timestam
 
 
 
-int trx_eth_read_raw(openair0_device *device, openair0_timestamp *timestamp, void **buff, int nsamps, int cc) {
+int trx_eth_read_raw(openair0_device_t *device, openair0_timestamp *timestamp, void **buff, int nsamps, int cc) {
 
   int ret;
   int bytes_received=0;
@@ -326,7 +326,7 @@ int trx_eth_read_raw(openair0_device *device, openair0_timestamp *timestamp, voi
 
 
 
-int trx_eth_read_raw_IF4p5(openair0_device *device, openair0_timestamp *timestamp, void **buff, int nsamps, int cc) {
+int trx_eth_read_raw_IF4p5(openair0_device_t *device, openair0_timestamp *timestamp, void **buff, int nsamps, int cc) {
 
   int ret;
   // Read nblocks info from packet itself
@@ -414,7 +414,7 @@ int trx_eth_read_raw_IF4p5(openair0_device *device, openair0_timestamp *timestam
 }
 
 
-int eth_set_dev_conf_raw(openair0_device *device) {
+int eth_set_dev_conf_raw(openair0_device_t *device) {
 
   eth_state_t *eth = (eth_state_t*)device->priv;
   void 	      *msg;
@@ -445,7 +445,7 @@ int eth_set_dev_conf_raw(openair0_device *device) {
 
 
 
-int eth_set_dev_conf_raw_IF4p5(openair0_device *device) {  
+int eth_set_dev_conf_raw_IF4p5(openair0_device_t *device) {  
   // use for cc_id info
 
   eth_state_t *eth = (eth_state_t*)device->priv;
@@ -476,7 +476,7 @@ int eth_set_dev_conf_raw_IF4p5(openair0_device *device) {
 }
 
 
-int eth_get_dev_conf_raw(openair0_device *device) {
+int eth_get_dev_conf_raw(openair0_device_t *device) {
 
   eth_state_t   *eth = (eth_state_t*)device->priv;
   void 		*msg;
@@ -504,7 +504,7 @@ int eth_get_dev_conf_raw(openair0_device *device) {
 }
 
 
-int eth_get_dev_conf_raw_IF4p5(openair0_device *device) {
+int eth_get_dev_conf_raw_IF4p5(openair0_device_t *device) {
   // use for cc_id info
 
   eth_state_t   *eth = (eth_state_t*)device->priv;
