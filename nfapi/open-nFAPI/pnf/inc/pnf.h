@@ -21,7 +21,7 @@
 #include "nfapi_pnf_interface.h"
 
 
-struct pnf_t {
+typedef struct pnf_s {
 
 	nfapi_pnf_config_t _public;
 
@@ -32,7 +32,7 @@ struct pnf_t {
 
 	uint8_t terminate;
 
-};
+} pnf_t;
 
 
 int pnf_connect(pnf_t *pnf);

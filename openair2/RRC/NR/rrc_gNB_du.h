@@ -26,27 +26,23 @@
 #include <netinet/sctp.h>
 #include <stdint.h>
 #include <stdio.h>
-struct f1ap_setup_req_s;
-struct f1ap_lost_connection_t;
-struct gNB_RRC_INST_s;
-struct nr_rrc_du_container_t;
-struct f1ap_gnb_du_configuration_update_s;
-struct f1ap_served_cell_info_t;
+#include "openair2/COMMON/f1ap_messages_types.h"
+#include "openair2/RRC/NR/nr_rrc_defs.h"
 
-void rrc_gNB_process_f1_setup_req(struct f1ap_setup_req_s *req, sctp_assoc_t assoc_id);
-void rrc_CU_process_f1_lost_connection(struct gNB_RRC_INST_s *rrc, struct f1ap_lost_connection_t *lc, sctp_assoc_t assoc_id);
-void rrc_gNB_process_f1_du_configuration_update(struct f1ap_gnb_du_configuration_update_s *conf_up, sctp_assoc_t assoc_id);
+void rrc_gNB_process_f1_setup_req(f1ap_setup_req_t *req, sctp_assoc_t assoc_id);
+void rrc_CU_process_f1_lost_connection(struct gNB_RRC_INST_s *rrc, f1ap_lost_connection_t *lc, sctp_assoc_t assoc_id);
+void rrc_gNB_process_f1_du_configuration_update(f1ap_gnb_du_configuration_update_t *conf_up, sctp_assoc_t assoc_id);
 
 struct nr_rrc_du_container_t *get_du_for_ue(struct gNB_RRC_INST_s *rrc, uint32_t ue_id);
 struct nr_rrc_du_container_t *get_du_by_assoc_id(struct gNB_RRC_INST_s *rrc, sctp_assoc_t assoc_id);
-const struct f1ap_served_cell_info_t *get_cell_information_by_phycellId(int phyCellId);
+const f1ap_served_cell_info_t *get_cell_information_by_phycellId(int phyCellId);
 struct nr_rrc_du_container_t *get_du_by_cell_id(struct gNB_RRC_INST_s *rrc, uint64_t cell_id);
 
 void dump_du_info(const struct gNB_RRC_INST_s *rrc, FILE *f);
 
-int get_dl_band(const struct f1ap_served_cell_info_t *cell_info);
-int get_ssb_scs(const struct f1ap_served_cell_info_t *cell_info);
-int get_ssb_arfcn(const struct nr_rrc_du_container_t *du);
+int get_dl_band(const f1ap_served_cell_info_t *cell_info);
+int get_ssb_scs(const f1ap_served_cell_info_t *cell_info);
+int get_ssb_arfcn(const nr_rrc_du_container_t *du);
 
 struct nr_rrc_du_container_t *find_target_du(struct gNB_RRC_INST_s *rrc, sctp_assoc_t source_assoc_id);
 

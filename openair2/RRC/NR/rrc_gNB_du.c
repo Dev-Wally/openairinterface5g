@@ -52,12 +52,12 @@
 #include "utils.h"
 #include "xer_encoder.h"
 
-int get_dl_band(const struct f1ap_served_cell_info_t *cell_info)
+int get_dl_band(const f1ap_served_cell_info_t *cell_info)
 {
   return cell_info->mode == F1AP_MODE_TDD ? cell_info->tdd.freqinfo.band : cell_info->fdd.dl_freqinfo.band;
 }
 
-int get_ssb_scs(const struct f1ap_served_cell_info_t *cell_info)
+int get_ssb_scs(const f1ap_served_cell_info_t *cell_info)
 {
   return cell_info->mode == F1AP_MODE_TDD ? cell_info->tdd.tbw.scs : cell_info->fdd.dl_tbw.scs;
 }
@@ -183,7 +183,7 @@ static neighbour_cell_configuration_t *get_cell_neighbour_list(const gNB_RRC_INS
   return (neighbour_cell_configuration_t *)it;
 }
 
-const struct f1ap_served_cell_info_t *get_cell_information_by_phycellId(int phyCellId)
+const f1ap_served_cell_info_t *get_cell_information_by_phycellId(int phyCellId)
 {
   gNB_RRC_INST *rrc = RC.nrrrc[0];
   nr_rrc_du_container_t *it = NULL;
