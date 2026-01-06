@@ -85,7 +85,7 @@ static const uint64_t magic_tx = 0xA5A50be3A5A5A5A5LL;
 static const uint64_t magic_rx = 0xA5A50be3A5A5A5A5LL;
 static const uint32_t magic_footer1 = 0xce11;
 static const uint32_t magic_footer2 = 0x5A;
-static const uint64_t tx_ahead = WRITE_BLOCK_NB_SAMPLES * NB_BLOCKS_PER_WRITE * 5;
+static const uint64_t tx_ahead = WRITE_BLOCK_NB_SAMPLES * NB_BLOCKS_PER_WRITE * 2;
 
 typedef struct {
   uint64_t control;
@@ -131,13 +131,13 @@ typedef struct {
 
 typedef struct {
   headerRx_t h;
-  uint32_t b[READ_BLOCK_NB_SAMPLES];
+  c16_t b[READ_BLOCK_NB_SAMPLES];
   footer_t f;
 } __attribute__((packed)) rx_packet_t;
 
 typedef struct {
   headerTx_t h;
-  uint32_t b[WRITE_BLOCK_NB_SAMPLES];
+  c16_t b[WRITE_BLOCK_NB_SAMPLES];
   // footer_t f;
 } __attribute__((packed)) tx_packet_t;
 
@@ -184,6 +184,7 @@ typedef struct {
   openair0_timestamp rx_timestamp;
   openair0_timestamp rx_ts_interface;
   openair0_timestamp tx_ts;
+  uint txSeq;
   uint64_t gap;
   tx_packet_t *tx_block;
   size_t tx_block_pos;
@@ -197,6 +198,10 @@ typedef struct {
   int  nb_blocks_per_read;
   int remain_samples;
   rx_packet_t *rx_live;
+  uint txLate;
+  uint txErr;
+  uint timerOverflow;
+  uint atomicPacket;
 } oc_state_t;
 
 typedef struct {
@@ -273,7 +278,7 @@ static inline int write_block(oc_state_t *s, c16_t *samples, uint sz)
   }
   tx_packet_t *ant0 = s->tx_block + s->tx_block_pos;
   ant0->h = (headerTx_t){.control = magic_tx,
-                         .packetSeqNum = 0x1211,
+                         .packetSeqNum = s->txSeq++,
                          .packetSz = 0x0800,
                          .seqId = 1,
                          .filler = 0x02,
@@ -283,7 +288,9 @@ static inline int write_block(oc_state_t *s, c16_t *samples, uint sz)
                          .filler3 = 0xf0,
                          .ppsOffset = 0x28272625,
                          .timestamp = (uint64_t)s->tx_ts};
-  memcpy(ant0->b, samples, sz * sizeof(c16_t));
+  for (uint i = 0; i < sz; i++)
+    ant0->b[i] = (c16_t){(int16_t)(samples[i].r << 0), (int16_t)(samples[i].i << 0)};
+  // memcpy(ant0->b, samples, sz * sizeof(c16_t));
   s->tx_ts += sz;
   s->tx_block_pos++;
   s->tx_count++;
@@ -393,8 +400,15 @@ static bool get_blocks(oc_state_t *s, rx_packet_t *p)
   tot_samples+= NB_BLOCKS_PER_READ * READ_BLOCK_NB_SAMPLES;
   if (now.tv_sec != last_second.tv_sec) {
     LOG_I(HW,
-          "driver avg read rate:%f\n",
-          (float)tot_samples / (now.tv_sec * 1000000 - origin.tv_sec * 1000000 + now.tv_nsec / 1000.0 - origin.tv_nsec / 1000.0));
+          "driver avg read rate:%f\n errors during last second: txLate %u, txSeqerr %u, timerOverflow %u, atomicPacket %u, present "
+          "tx seq %u\n\n ",
+          (float)tot_samples / (now.tv_sec * 1000000 - origin.tv_sec * 1000000 + now.tv_nsec / 1000.0 - origin.tv_nsec / 1000.0),
+          s->txLate,
+          s->txErr,
+          s->timerOverflow,
+          s->atomicPacket,
+          s->txSeq);
+    s->txLate = s->txErr = s->timerOverflow = s->atomicPacket = 0;
     last_second.tv_sec++;
   }
 
@@ -425,16 +439,24 @@ static bool get_blocks(oc_state_t *s, rx_packet_t *p)
        if (!p[i].h.ppsAlive)
        printf("pps not alive\n");
     */
-    if (p[i].h.TXlate)
-      LOG_W(HW, "TXlate\n");
-    if (p[i].h.TXseqerr)
-      LOG_W(HW, "TXseqerr\n");
+    if (p[i].h.TXlate) {
+      LOG_D(HW, "TXlate\n");
+      s->txLate++;
+    }
+    if (p[i].h.TXseqerr) {
+      LOG_W(HW, "TXseqerr, current tx seq is %u\n", s->txSeq);
+      s->txErr++;
+    }
     if (p[i].f.control1 != magic_footer1 || p[i].f.control2 != magic_footer2)
       LOG_W(HW, "footer error\n");
-    if (p[i].f.timerOverflow)
-      LOG_W(HW, "timerOverflow\n");
-    if (p[i].f.atomicPacket)
-      LOG_W(HW, "Not atomic\n");
+    if (p[i].f.timerOverflow) {
+      LOG_D(HW, "timerOverflow\n");
+      s->timerOverflow++;
+    }
+    if (p[i].f.atomicPacket) {
+      s->atomicPacket++;
+      LOG_D(HW, "Not atomic\n");
+    }
 
     static int last_filler = 0;
     if (last_filler != p[i].f.filler)
@@ -442,7 +464,7 @@ static bool get_blocks(oc_state_t *s, rx_packet_t *p)
     last_filler = p[i].f.filler;
     if (s->seqNum % 65536 != p[i].h.packetSeqNum) {
       LOG_W(HW,
-            "expected packet sequence number %u got %u, diff %d\n",
+            "expected rx packet sequence number %u got %u, diff %d\n",
             s->seqNum,
             p[i].h.packetSeqNum,
             p[i].h.packetSeqNum - s->seqNum);
