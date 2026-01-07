@@ -1069,6 +1069,7 @@ int phy_procedures_gNB_uespec_RX(PHY_VARS_gNB *gNB, int frame_rx, int slot_rx, N
   int ulsch_idx_to_decode[gNB->max_nb_pusch];
   struct pusch_job_iter_data_t e = {gNB, now, UL_INFO, ulsch_idx_to_decode, &num_pusch, &pusch_DTX};
   int n_pusch = ringbuf_drop_while(&gNB->pusch_queue, handle_pusch_job_trigger, &e);
+  DevAssert(n_pusch <= 8);
 
   /* Do ULSCH decoding time measurement only when number of PUSCH is limited to 1
    * (valid for unitary physical simulators). ULSCH processing lopp is then executed
