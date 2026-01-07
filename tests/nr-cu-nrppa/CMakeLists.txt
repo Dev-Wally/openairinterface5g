@@ -10,7 +10,7 @@ target_link_libraries(nr-cu-nrppa-test PRIVATE
                       CONFIG_LIB ITTI SCTP_CLIENT
                       GTPV1U e1ap f1ap ngap
                       UTIL
-                      alg
+                      alg nrppa
                       z dl pthread shlib_loader ${T_LIB}) 
 target_link_libraries(nr-cu-nrppa-test PRIVATE asn1_lte_rrc_hdrs asn1_nr_rrc_hdrs)
 add_dependencies(nr-cu-nrppa-test params_libconfig)

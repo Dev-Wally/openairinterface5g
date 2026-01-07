@@ -69,6 +69,8 @@
 
 #define F1AP_PAGING_IND(mSGpTR)                    (mSGpTR)->ittiMsg.f1ap_paging_ind
 
+#define F1AP_TRP_INFORMATION_REQ(mSGpTR) (mSGpTR)->ittiMsg.f1ap_trp_information_req
+
 /* Length of the transport layer address string
  * 160 bits / 8 bits by char.
  */
