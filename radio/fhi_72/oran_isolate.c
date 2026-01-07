@@ -240,32 +240,15 @@ void oran_fh_if4p5_south_in(RU_t *ru, int *frame, int *slot)
   proc->tti_tx = (sl + ru->sl_ahead) % slots_per_frame;
   proc->frame_tx = (sl > (slots_per_frame - 1 - ru->sl_ahead)) ? (f + 1) & 1023 : f;
 
-  if (proc->first_rx == 0) {
-    if (proc->tti_rx != *slot) {
-      LOG_E(HW,
-            "Received Time doesn't correspond to the time we think it is (slot mismatch, received %d.%d, expected %d.%d)\n",
-            proc->frame_rx,
-            proc->tti_rx,
-            *frame,
-            *slot);
-      *slot = proc->tti_rx;
-    }
-
-    if (proc->frame_rx != *frame) {
-      LOG_E(HW,
-            "Received Time doesn't correspond to the time we think it is (frame mismatch, %d.%d , expected %d.%d)\n",
-            proc->frame_rx,
-            proc->tti_rx,
-            *frame,
-            *slot);
-      *frame = proc->frame_rx;
-    }
-  } else {
-    proc->first_rx = 0;
-    LOG_I(HW, "before adjusting, OAI: frame=%d slot=%d, XRAN: frame=%d slot=%d\n", *frame, *slot, proc->frame_rx, proc->tti_rx);
-    *frame = proc->frame_rx;
+  if (proc->tti_rx != *slot || proc->frame_rx != *frame) {
+    LOG_E(HW,
+          "Received time doesn't correspond to the time we think it is (received %d.%d, expected %d.%d)\n",
+          proc->frame_rx,
+          proc->tti_rx,
+          *frame,
+          *slot);
     *slot = proc->tti_rx;
-    LOG_I(HW, "After adjusting, OAI: frame=%d slot=%d, XRAN: frame=%d slot=%d\n", *frame, *slot, proc->frame_rx, proc->tti_rx);
+    *frame = proc->frame_rx;
   }
 }
 
