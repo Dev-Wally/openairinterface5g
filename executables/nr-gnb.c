@@ -218,15 +218,6 @@ static void rx_func(processingData_L1_t *info)
     start_meas(&gNB->ul_indication_stats);
     gNB->if_inst->NR_UL_indication(&UL_INFO);
     stop_meas(&gNB->ul_indication_stats);
-
-    notifiedFIFO_elt_t *res = newNotifiedFIFO_elt(sizeof(processingData_L1_t), 0, &gNB->L1_rx_out, NULL);
-    processingData_L1_t *syncMsg = NotifiedFifoData(res);
-    syncMsg->gNB = gNB;
-    syncMsg->frame_rx = frame_rx;
-    syncMsg->slot_rx = slot_rx;
-    res->key = slot_rx;
-    LOG_D(NR_PHY, "Signaling completion for %d.%d (mod_slot %d) on L1_rx_out\n", frame_rx, slot_rx, slot_rx % RU_RX_SLOT_DEPTH);
-    pushNotifiedFIFO(&gNB->L1_rx_out, res);
   }
 
 }
@@ -350,7 +341,6 @@ void init_gNB_Tpool(int inst)
   initNotifiedFIFO(&gNB->resp_L1);
   // L1 TX result FIFO
   initNotifiedFIFO(&gNB->L1_tx_out);
-  initNotifiedFIFO(&gNB->L1_rx_out);
 
   // create the RX thread responsible for RX processing start event (resp_L1 msg queue), then launch rx_func()
   threadCreate(&gNB->L1_rx_thread, L1_rx_thread, (void *)gNB, "L1_rx_thread", gNB->L1_rx_thread_core, OAI_PRIORITY_RT_MAX);
@@ -369,7 +359,6 @@ void term_gNB_Tpool(int inst) {
   pthread_join(gNB->L1_tx_thread, NULL);
 
   abortTpool(&gNB->threadPool);
-  abortNotifiedFIFO(&gNB->L1_rx_out);
 
   gNB_L1_proc_t *proc = &gNB->proc;
   pthread_join(proc->L1_stats_thread, NULL);
