@@ -293,6 +293,108 @@ void RCconfig_nr_positioning(void)
   }
 }
 
+void fill_trp_resp(MessageDef *msg_p, uint8_t transaction_id)
+{
+  positioning_config_t *positioning_config = &RC.gNB[0]->positioning_config;
+  F1AP_TRP_INFORMATION_RESP(msg_p).transaction_id = transaction_id;
+
+  F1AP_TRP_INFORMATION_RESP(msg_p).trp_information_list.trp_information_item_length = positioning_config->NumTRPs;
+  uint32_t trp_info_item_len = F1AP_TRP_INFORMATION_RESP(msg_p).trp_information_list.trp_information_item_length;
+  F1AP_TRP_INFORMATION_RESP(msg_p).trp_information_list.trp_information_item =
+      calloc_or_fail(trp_info_item_len, sizeof(*F1AP_TRP_INFORMATION_RESP(msg_p).trp_information_list.trp_information_item));
+
+  uint8_t trp_info_type_resp_item_len = 3;
+  for (int i = 0; i < trp_info_item_len; i++) {
+    f1ap_trp_information_t *tRPInformation =
+        &F1AP_TRP_INFORMATION_RESP(msg_p).trp_information_list.trp_information_item[i].tRPInformation;
+    tRPInformation->tRPInformationTypeResponseList.trp_information_type_response_item_length = trp_info_type_resp_item_len;
+    tRPInformation->tRPID = positioning_config->TRPIDs[i];
+    f1ap_trp_information_type_response_item_t *trp_info_type_resp_item =
+        calloc_or_fail(trp_info_type_resp_item_len, sizeof(*trp_info_type_resp_item));
+    tRPInformation->tRPInformationTypeResponseList.trp_information_type_response_item = trp_info_type_resp_item;
+
+    // nrPCI
+    trp_info_type_resp_item[0].present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_PCI_NR;
+    trp_info_type_resp_item[0].choice.pCI_NR = 123 + i;
+
+    // nG_RAN_CGI
+    trp_info_type_resp_item[1].present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_NG_RAN_CGI;
+    trp_info_type_resp_item[1].choice.nG_RAN_CGI.plmn.mcc = 208;
+    trp_info_type_resp_item[1].choice.nG_RAN_CGI.plmn.mnc = 92 + i;
+    trp_info_type_resp_item[1].choice.nG_RAN_CGI.plmn.mnc_digit_length = 2;
+    trp_info_type_resp_item[1].choice.nG_RAN_CGI.nr_cellid = 117 + i;
+
+    // geographicalCoordinates
+    trp_info_type_resp_item[2].present = F1AP_TRP_INFORMATION_TYPE_RESPONSE_ITEM_PR_GEOGRAPHICALCOORDINATES;
+    f1ap_geographical_coordinates_t *geographicalCoordinates = &trp_info_type_resp_item[2].choice.geographicalCoordinates;
+    f1ap_trp_position_definition_type_t *tRPPositionDefinitionType = &geographicalCoordinates->tRPPositionDefinitionType;
+    // referenced
+    tRPPositionDefinitionType->present = F1AP_TRP_POSITION_DEFINITION_TYPE_PR_REFERENCED;
+    f1ap_trp_position_referenced_t *referenced = &tRPPositionDefinitionType->choice.referenced;
+    // coordinate ID
+    referenced->referencePoint.present = F1AP_REFERENCE_POINT_PR_COORDINATEID;
+    referenced->referencePoint.choice.coordinateID = 2;
+    f1ap_trp_reference_point_type_t *referencePointType = &referenced->referencePointType;
+    // relative cartesian
+    referencePointType->present = F1AP_TRP_REFERENCE_POINT_TYPE_PR_TRPPOSITION_RELATIVE_CARTESIAN;
+    f1ap_relative_cartesian_location_t *trp_pos_cart = &referencePointType->choice.tRPPositionRelativeCartesian;
+    // 0 = millimeter
+    trp_pos_cart->xYZunit = 0;
+
+    // random reference cartesian coordinates in millimeter
+    trp_pos_cart->xvalue = positioning_config->TRPxAxis[i];
+    trp_pos_cart->yvalue = positioning_config->TRPyAxis[i];
+    trp_pos_cart->zvalue = positioning_config->TRPzAxis[i];
+    // testing random values for uncertainity and confidence
+    trp_pos_cart->locationUncertainty.horizontalUncertainty = i + 1;
+    trp_pos_cart->locationUncertainty.horizontalConfidence = i + 2;
+    trp_pos_cart->locationUncertainty.verticalUncertainty = i + 3;
+    trp_pos_cart->locationUncertainty.verticalConfidence = i + 4;
+  }
+}
+
+void *rrc_gnb_task(void *args_p)
+{
+  MessageDef *msg_p;
+  instance_t instance;
+  int result;
+
+  itti_mark_task_ready(TASK_RRC_GNB);
+  LOG_I(NR_RRC, "Entering main loop of NR_RRC message task\n");
+
+  while (1) {
+    // Wait for a message
+    itti_receive_msg(TASK_RRC_GNB, &msg_p);
+    const char *msg_name_p = ITTI_MSG_NAME(msg_p);
+    instance = ITTI_MSG_DESTINATION_INSTANCE(msg_p);
+    LOG_D(NR_RRC,
+          "RRC GNB Task Received %s for instance %ld from task %s\n",
+          ITTI_MSG_NAME(msg_p),
+          ITTI_MSG_DESTINATION_INSTANCE(msg_p),
+          ITTI_MSG_ORIGIN_NAME(msg_p));
+    switch (ITTI_MSG_ID(msg_p)) {
+      case TERMINATE_MESSAGE:
+        LOG_W(NR_RRC, " *** Exiting NR_RRC thread\n");
+        itti_exit_task();
+        break;
+      case F1AP_TRP_INFORMATION_REQ:
+        LOG_I(NR_RRC, "Received TRPInformationRequest transaction_id=%d\n", F1AP_TRP_INFORMATION_REQ(msg_p).transaction_id);
+        LOG_I(NR_RRC, "Prepring TRPInformationResponse transaction_id=%d\n", F1AP_TRP_INFORMATION_REQ(msg_p).transaction_id);
+        MessageDef *msg_p_resp = itti_alloc_new_message(TASK_RRC_GNB, 0, F1AP_TRP_INFORMATION_RESP);
+        fill_trp_resp(msg_p_resp, F1AP_TRP_INFORMATION_REQ(msg_p).transaction_id);
+        LOG_I(NR_RRC, "Sending F1AP_TRP_INFORMATION_RESP to TASK_NRPPA\n");
+        itti_send_msg_to_task(TASK_NRPPA, 0, msg_p_resp);
+        break;
+      default:
+        LOG_E(NR_RRC, "[gNB %ld] Received unexpected message %s\n", instance, msg_name_p);
+        break;
+    }
+    result = itti_free(ITTI_MSG_ORIGIN_ID(msg_p), msg_p);
+    AssertFatal(result == EXIT_SUCCESS, "Failed to free memory (%d)!\n", result);
+    msg_p = NULL;
+  }
+}
+
 int main(int argc, char **argv)
 {
   // load the config file
@@ -315,6 +417,9 @@ int main(int argc, char **argv)
 
   rc = itti_create_task(TASK_NRPPA, nrppa_gNB_task, NULL);
   AssertFatal(rc >= 0, "Create task for NRPPA failed\n");
+
+  rc = itti_create_task(TASK_RRC_GNB, rrc_gnb_task, NULL);
+  AssertFatal(rc >= 0, "Create task for RRC failed\n");
 
   MessageDef *msg_p;
   msg_p = itti_alloc_new_message(TASK_GNB_APP, 0, NGAP_REGISTER_GNB_REQ);

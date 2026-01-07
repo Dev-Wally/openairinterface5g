@@ -24,4 +24,6 @@
 
 int nrppa_gNB_handle_trp_information_request(nrppa_gnb_ue_info_t *nrppa_msg_info, NRPPA_NRPPA_PDU_t *pdu);
 
+int nrppa_gNB_trp_information_response(instance_t instance, MessageDef *msg_p);
+
 #endif /* NRPPA_GNB_TRP_INFORMATION_TRANSFER_PROCEDURES_H_ */
