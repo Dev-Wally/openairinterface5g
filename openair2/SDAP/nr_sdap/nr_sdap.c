@@ -185,11 +185,10 @@ static void start_sdap_tun_ue(ue_id_t ue_id, int pdu_session_id, int sock, const
 }
 
 
-void create_ue_ip_if(const char *ipv4, const char *ipv6, int ue_id, int pdu_session_id)
+void create_ue_ip_if(const char *ipv4, const char *ipv6, int ue_id, int pdu_session_id, int pdu_idx)
 {
-  int default_pdu = get_softmodem_params()->default_pdu_session_id;
   char ifname[IFNAMSIZ];
-  tun_generate_ue_ifname(ifname, ue_id, pdu_session_id != default_pdu ? pdu_session_id : -1);
+  tun_generate_ue_ifname(ifname, ue_id, pdu_idx != 0 ? pdu_session_id : -1);
   const int sock = tuntap_alloc(IFF_TUN, ifname);
   tun_config(ifname, ipv4, ipv6);
   if (ipv4) {
@@ -198,7 +197,7 @@ void create_ue_ip_if(const char *ipv4, const char *ipv6, int ue_id, int pdu_sess
   start_sdap_tun_ue(ue_id, pdu_session_id, sock, ifname); // interface name suffix is ue_id+1
 }
 
-void create_ue_eth_if(int ue_id, int pdu_session_id)
+void create_ue_eth_if(int ue_id, int pdu_session_id, int pdu_idx)
 {
   char ifname[IFNAMSIZ];
   // to match tun_generate_ue_ifname(), use ue_id + 1 to have conistent IF name
