@@ -62,7 +62,7 @@ int get_ssb_scs(const struct f1ap_served_cell_info_t *cell_info)
   return cell_info->mode == F1AP_MODE_TDD ? cell_info->tdd.tbw.scs : cell_info->fdd.dl_tbw.scs;
 }
 
-static NR_SSB_MTC_t *get_ssb_mtc(const NR_MeasurementTimingConfiguration_t *mtc)
+NR_SSB_MTC_t *get_ssb_mtc(const NR_MeasurementTimingConfiguration_t *mtc)
 {
   // TODO verify which element of the list to pick
   NR_MeasTimingList_t *mtlist = mtc->criticalExtensions.choice.c1->choice.measTimingConf->measTiming;
@@ -641,6 +641,18 @@ nr_rrc_du_container_t *get_du_by_cell_id(gNB_RRC_INST *rrc, uint64_t cell_id)
   nr_rrc_du_container_t *du = NULL;
   RB_FOREACH(du, rrc_du_tree, &rrc->dus) {
     if (cell_id == du->setup_req->cell[0].info.nr_cellid)
+      return du;
+  }
+  return NULL;
+}
+
+/* \brief find a DU for a given band. Returns the first one found. */
+nr_rrc_du_container_t *get_du_by_band(gNB_RRC_INST *rrc, int band)
+{
+  nr_rrc_du_container_t *du = NULL;
+  RB_FOREACH(du, rrc_du_tree, &rrc->dus) {
+    f1ap_served_cell_info_t *cell_info = &du->setup_req->cell[0].info;
+    if (band == get_dl_band(cell_info))
       return du;
   }
   return NULL;
