@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <map>
 using namespace std;
 
@@ -105,7 +106,11 @@ typedef struct Gtpv1uExtHeader {
 #define GTP_END_MARKER (254)
 #define GTP_GPDU (255)
 
-// GTP bearer context: for sending data
+/** NO_QFI: indicates no QFI marking (F1-U tunnel or N3-U tunnel with no SDAP header)
+ * Used when there is no UL PDU Session Information (SDAP header) present */
+#define NO_QFI (-1)
+
+/** GTP bearer context: for sending data */
 typedef struct gtpv1u_bearer_s {
   int sock_fd;
   struct sockaddr_storage ip;
@@ -114,7 +119,6 @@ typedef struct gtpv1u_bearer_s {
   uint16_t seqNum;
   uint8_t npduNum;
   int32_t nru_sequence_number;
-  int outgoing_qfi;
 } gtpv1u_bearer_t;
 
 typedef struct {
@@ -123,11 +127,23 @@ typedef struct {
 
 typedef struct {
   ue_id_t ue_id;
-  ebi_t incoming_rb_id;
+  /** Incoming TEID maps to this bearer ID (1..32) for F1-U, or NO_RB_ID (0x100) for N3-U
+   * For F1-U: Direct 1:1 mapping between incoming TEID and DRB ID
+   * For N3-U: SDAP layer routes based on QFI extracted from GTP-U extension header */
+  uint16_t incoming_rb_id;
   gtpCallback callBack;
   teid_t outgoing_teid;
+  /** Bearer-to-QFI mappings for N3-U tunnels (n_rbs > 0)
+   * Multiple DRBs can share a single N3-U tunnel with QFI marking
+   * Used for UL direction: extract QFI from extension header, find matching bearer, route to correct DRB */
+  gtpv1u_rb_t rbs[NR_GTPV1U_MAX_BEARERS_PER_UE];
+  /** Number of bearers associated with this tunnel (0..NR_GTPV1U_MAX_BEARERS_PER_UE)
+   * n_rbs=0: F1-U tunnel (no QFI marking, 1 tunnel per DRB)
+   * n_rbs>0: N3-U tunnel (multiple DRBs per PDU session, 1 tunnel per DRB) */
+  uint8_t n_rbs;
   gtpCallbackSDAP callBackSDAP;
-  int pdusession_id;
+  /** PDU Session ID (1..255) */
+  uint16_t pdusession_id;
 } ueidData_t;
 
 typedef struct {
@@ -310,9 +326,13 @@ static int gtpv1uCreateAndSendMsg(gtpv1u_bearer_t *bearer,
   return !GTPNOK;
 }
 
+/** Internal function to send GTP-U packet with optional QFI marking
+ * Per TS 29.281 §5.2, QFI is carried in PDU Session Container extension header for N3-U
+ * @param qfi QoS Flow Identifier (0..63) for N3-U, or NO_QFI (-1) for F1-U */
 static void _gtpv1uSendDirect(instance_t instance,
                               ue_id_t ue_id,
                               int bearer_id,
+                              int qfi,
                               uint8_t *buf,
                               size_t len,
                               bool seqNumFlag,
@@ -329,6 +349,53 @@ static void _gtpv1uSendDirect(instance_t instance,
     LOG_E(GTPU, "[%ld] GTP-U instance: sending a packet to a non existant UE:RAB: %lx/%x\n", instance, ue_id, bearer_id);
     pthread_mutex_unlock(&globGtp.gtp_lock);
     return;
+  }
+
+  /** Check if this is an N3 tunnel (n_rbs > 0) using incoming TEID from bearer
+   * The bearer structure contains teid_incoming which directly maps to te2ue_mapping entry */
+  bool is_n3 = false;
+  ueidData_t uedata_n3{};
+  auto it_te = globGtp.te2ue_mapping.find(ptr2->second.teid_incoming);
+  if (it_te != globGtp.te2ue_mapping.end() && it_te->second.n_rbs > 0) {
+    /* Verify consistency: tunnel entry should match UE ID and PDU session ID from bearer lookup
+     * For N3-U: bearer_id is pdusession_id (stored as key during tunnel creation)
+     * For F1-U: bearer_id is DRB ID (different key), so this check will fail */
+    if (it_te->second.ue_id == ue_id && it_te->second.pdusession_id == bearer_id && it_te->second.incoming_rb_id == NO_RB_ID) {
+      is_n3 = true;
+      uedata_n3 = it_te->second;
+      /** For N3 tunnels, the caller (SDAP layer) passes pdusession_id as bearer_id parameter
+       * and the bearer is stored with key=pdusession_id during tunnel creation.
+       * For F1-U tunnels, RLC passes DRB ID as bearer_id (different key).
+       * Therefore, for N3 the initial lookup (ptr2) already found the correct bearer. */
+      DevAssert(bearer_id == uedata_n3.pdusession_id);
+    }
+  }
+
+  // Count total QoS flows across all bearers
+  uint8_t total_qfis = 0;
+  for (int i = 0; i < uedata_n3.n_rbs; i++) {
+    for (int j = 0; j < uedata_n3.rbs[i].n_qfis; j++) {
+      LOG_D(GTPU, "QoS flow %d for bearer %d: qfi: %d\n", j, i, uedata_n3.rbs[i].qfi[j]);
+      total_qfis++;
+    }
+  }
+  LOG_D(GTPU, "Total QoS flows: %d\n", total_qfis);
+
+  /** When SDAP header is absent (qfi == NO_QFI), synthesize QFI from tunnel mapping.
+   * Note: Multiple QoS flows require SDAP headers (enable_sdap) to distinguish them. */
+  if (is_n3 && qfi == NO_QFI && uedata_n3.n_rbs > 0) {
+    // Multiple QoS flows require SDAP headers (enable_sdap must be set)
+    AssertFatal(total_qfis <= 1,
+                "Multiple QoS flows (%d) require SDAP headers (enable_sdap must be set) for N3-U tunnel (ue=%ld pdusession_id=%d)\n",
+                total_qfis,
+                ue_id,
+                uedata_n3.pdusession_id);
+    // No multiple QoS flows and no SDAP header: extract QFI from bearer's mapping
+    // if qfi != NO_QFI, SDAP already provided it in the SDAP header
+    // This ensures PDU Session Container is always added for N3-U
+    if (uedata_n3.rbs[0].n_qfis > 0) {
+      qfi = uedata_n3.rbs[0].qfi[0];
+    }
   }
 
   LOG_D(GTPU,
@@ -353,24 +420,27 @@ static void _gtpv1uSendDirect(instance_t instance,
 
   int extension_count = 0;
   gtpu_extension_header_t ext[2];
-  if (bearer.outgoing_qfi != -1) {
-    /* 29.281 Figure 5.2.1-3 note 4 says PDU Session Container must come first.
-     * GTPU_EXT_UL_PDU_SESSION_INFORMATION is within a PDU Session Container
-     * so it must be put before any other extension.
-     */
-    ext[extension_count] = {
-      .type = GTPU_EXT_UL_PDU_SESSION_INFORMATION,
-      .ul_pdu_session_information = {
-        .qmp = false,
-        .dl_delay_ind = false,
-        .ul_delay_ind = false,
-        .snp = false,
-        .n3n9_delay_ind = false,
-        .new_ie_flag = false,
-        .qfi = bearer.outgoing_qfi
-      }
-    };
+  /** Add PDU Session Container extension header if QFI is present (N3-U tunnel)
+   * Per TS 29.281 Figure 5.2.1-3 note 4, PDU Session Container must be the first Extension Header
+   * Per TS 29.281 §5.2, QFI is carried in UL PDU Session Information IE for N3-U */
+  if (qfi != NO_QFI) {
+    ext[extension_count] = {.type = GTPU_EXT_UL_PDU_SESSION_INFORMATION,
+                            .ul_pdu_session_information = {
+                                .qmp = false,
+                                .dl_delay_ind = false,
+                                .ul_delay_ind = false,
+                                .snp = false,
+                                .n3n9_delay_ind = false,
+                                .new_ie_flag = false,
+                                .qfi = qfi,
+                            }};
     extension_count++;
+    LOG_D(GTPU,
+          "UL TX: Adding PDU Session Container with QFI=%d (ue=%ld bearer_id=%d outgoing_teid=0x%x)\n",
+          qfi,
+          ue_id,
+          bearer_id,
+          bearer.teid_outgoing);
   }
 
   if (nru_seqnum != -1) {
@@ -402,6 +472,17 @@ static void _gtpv1uSendDirect(instance_t instance,
                          extension_count);
 }
 
+/** Send GTP-U packet with QFI marking for N3-U tunnel
+ * Per TS 29.281 §5.2, QFI is carried in PDU Session Container extension header
+ * Used by SDAP layer when forwarding UL packets to N3-U tunnel
+ * @param qfi QoS Flow Identifier (0..63) extracted from SDAP header */
+void gtpv1uSendDirectWithQFI(instance_t instance, ue_id_t ue_id, int bearer_id, int qfi, uint8_t *buf, size_t len)
+{
+  _gtpv1uSendDirect(instance, ue_id, bearer_id, qfi, buf, len, false, false, -1);
+}
+
+/** Send GTP-U packet with no QFI marking for F1-U tunnel
+ * @note qfi is set to NO_QFI (-1) for F1-U */
 void gtpv1uSendDirect(instance_t instance,
                       ue_id_t ue_id,
                       int bearer_id,
@@ -410,14 +491,7 @@ void gtpv1uSendDirect(instance_t instance,
                       bool seqNumFlag,
                       bool npduNumFlag)
 {
-  _gtpv1uSendDirect(instance,
-                    ue_id,
-                    bearer_id,
-                    buf,
-                    len,
-                    seqNumFlag,
-                    npduNumFlag,
-                    -1);
+  _gtpv1uSendDirect(instance, ue_id, bearer_id, NO_QFI, buf, len, seqNumFlag, npduNumFlag, -1);
 }
 
 void gtpv1uSendDirectWithNRUSeqNum(instance_t instance,
@@ -443,14 +517,7 @@ void gtpv1uSendDirectWithNRUSeqNum(instance_t instance,
 
   pthread_mutex_unlock(&globGtp.gtp_lock);
 
-  _gtpv1uSendDirect(instance,
-                    ue_id,
-                    bearer_id,
-                    buf,
-                    len,
-                    false,
-                    false,
-                    nru_seqnum);
+  _gtpv1uSendDirect(instance, ue_id, bearer_id, NO_QFI, buf, len, false, false, nru_seqnum);
 }
 
 static void fillDlDeliveryStatusReport(gtpu_extension_header_t *ext, uint32_t RLC_buffer_availability, uint32_t NR_PDCP_PDU_SN)
@@ -654,12 +721,65 @@ void GtpuUpdateTunnelOutgoingAddressAndTeid(instance_t instance,
   return;
 }
 
+/** @brief Remove QFI from all bearers where it exists
+ * @param qfi QFI to remove
+ * @param all_rbs Array of all bearers
+ * @param n_rbs Total number of bearers in the array */
+static void gtpu_remove_qfi(uint8_t qfi, gtpv1u_rb_t *all_rbs, uint8_t n_rbs)
+{
+  for (int i = 0; i < n_rbs; i++) {
+    uint8_t *qfi_ptr = std::find(all_rbs[i].qfi, all_rbs[i].qfi + all_rbs[i].n_qfis, qfi);
+    if (qfi_ptr != all_rbs[i].qfi + all_rbs[i].n_qfis) {
+      // Swap with last element (order doesn't matter for QFI arrays)
+      *qfi_ptr = all_rbs[i].qfi[all_rbs[i].n_qfis - 1];
+      all_rbs[i].n_qfis--;
+    }
+  }
+}
+
+/** @brief Add QFIs from source bearer to destination bearer with de-duplication
+ * @param dst Destination bearer (modified in place)
+ * @param src Source bearer (read-only)
+ * @return Number of QFIs added */
+static uint8_t gtpu_add_qfi(gtpv1u_rb_t *dst, const gtpv1u_rb_t *src)
+{
+  uint8_t added = 0;
+  for (int k = 0; k < src->n_qfis; k++) {
+    uint8_t qfi = src->qfi[k];
+
+    // Check if QFI already exists in destination (skip if already there)
+    if (std::find(dst->qfi, dst->qfi + dst->n_qfis, qfi) != dst->qfi + dst->n_qfis) {
+      continue; // Already in destination, skip
+    }
+
+    // Add QFI to destination bearer
+    DevAssert(dst->n_qfis < MAX_QOS_FLOWS);
+    dst->qfi[dst->n_qfis++] = qfi;
+    added++;
+  }
+  return added;
+}
+
+/** @brief Compute total number of QFIs across all bearers
+ * @param rbs Array of bearer structures
+ * @param n_rbs Number of bearers in the array
+ * @return Total number of QFIs across all bearers */
+static uint8_t gtpu_compute_total_qfis(const gtpv1u_rb_t *rbs, const uint8_t n_rbs)
+{
+  uint8_t total_qfis = 0;
+  for (int i = 0; i < n_rbs; i++) {
+    total_qfis += rbs[i].n_qfis;
+  }
+  return total_qfis;
+}
+
 teid_t newGtpuCreateTunnel(instance_t instance,
                            ue_id_t ue_id,
                            int incoming_bearer_id,
+                           uint8_t n_bearers,
+                           const gtpv1u_rb_t *bearers,
                            int outgoing_bearer_id,
                            teid_t outgoing_teid,
-                           int outgoing_qfi,
                            transport_layer_addr_t remoteAddr,
                            gtpCallback callBack,
                            gtpCallbackSDAP callBackSDAP)
@@ -686,13 +806,38 @@ teid_t newGtpuCreateTunnel(instance_t instance,
   globGtp.te2ue_mapping[incoming_teid].callBack = callBack;
   globGtp.te2ue_mapping[incoming_teid].callBackSDAP = callBackSDAP;
   globGtp.te2ue_mapping[incoming_teid].pdusession_id = (uint8_t)outgoing_bearer_id;
+  globGtp.te2ue_mapping[incoming_teid].n_rbs = 0;
 
   gtpv1u_bearer_t bearer = {
     .sock_fd = (int) compatInst(instance), // avoid warning on narrowing conversion: instance is long, sock_fd is int
     .teid_incoming = incoming_teid,
     .teid_outgoing = outgoing_teid,
-    .outgoing_qfi = outgoing_qfi,
   };
+
+  /** Store bearer-to-QFI mappings for N3-U tunnels (n_bearers > 0)
+   * Per TS 38.413 §9.3.1.2, multiple DRBs can share a single N3-U tunnel with QFI marking
+   * These mappings are used in UL direction: extract QFI from extension header, find matching bearer */
+  if (n_bearers) {
+    LOG_D(GTPU,
+          "N3 setup: ue=%ld pdusession_id=%d outgoing_teid=0x%x n_bearers=%d\n",
+          ue_id,
+          outgoing_bearer_id,
+          outgoing_teid,
+          n_bearers);
+    // N3-U tunnel: incoming_bearer_id must be NO_RB_ID (SDAP routes based on QFI, not bearer ID)
+    DevAssert(incoming_bearer_id == NO_RB_ID);
+    ueidData_t *uedata = &globGtp.te2ue_mapping[incoming_teid];
+    // Validate total bearer count doesn't exceed maximum per UE
+    DevAssert(uedata->n_rbs + n_bearers <= NR_GTPV1U_MAX_BEARERS_PER_UE);
+    // Copy bearer-to-QFI mappings from request to tunnel context
+    for (int i = 0; i < n_bearers; i++) {
+      // Store bearer mapping: used for UL routing based on QFI extracted from extension header
+      uedata->rbs[uedata->n_rbs++] = bearers[i];
+    }
+    // Validate total QFIs across all bearers doesn't exceed maximum
+    uint8_t total_qfis = gtpu_compute_total_qfis(uedata->rbs, uedata->n_rbs);
+    DevAssert(total_qfis <= MAX_QOS_FLOWS);
+  }
 
   int addrs_length_in_bytes = remoteAddr.length / 8;
   struct sockaddr_in *sa4 = (struct sockaddr_in *)&bearer.ip;
@@ -732,6 +877,79 @@ teid_t newGtpuCreateTunnel(instance_t instance,
   return incoming_teid;
 }
 
+/** @brief Update bearer-to-QFI mappings for an existing N3-U tunnel (no TEID change)
+ * Finds the tunnel by UE ID and PDU session ID and replaces the rbs[] mapping.
+ * Keeps existing TEIDs and sockets intact.
+ * @return 0 on success, GTPNOK on failure */
+int newGtpuUpdateTunnel(instance_t instance, ue_id_t ue_id, int pdusession_id, const uint8_t n_bearers, const gtpv1u_rb_t *bearers)
+{
+  pthread_mutex_lock(&globGtp.gtp_lock);
+  getInstRetInt(compatInst(instance));
+  (void)inst; // unused-variable from getInstRetInt macro
+
+  // Find existing N3 tunnel entry by UE and PDU session ID
+  auto it = globGtp.te2ue_mapping.end();
+  for (auto iter = globGtp.te2ue_mapping.begin(); iter != globGtp.te2ue_mapping.end(); ++iter) {
+    if (iter->second.ue_id == ue_id && iter->second.pdusession_id == pdusession_id && iter->second.n_rbs > 0) {
+      it = iter;
+      break;
+    }
+  }
+  if (it == globGtp.te2ue_mapping.end()) {
+    LOG_E(GTPU, "[%ld] N3 update failed: no tunnel found for ue=%ld pdusession_id=%d\n", instance, ue_id, pdusession_id);
+    pthread_mutex_unlock(&globGtp.gtp_lock);
+    return GTPNOK;
+  }
+
+  ueidData_t &uedata = it->second;
+  uint8_t total_qfis = 0;
+
+  // Merge new bearer/QFI mappings into existing tunnel mappings
+  for (int i = 0; i < n_bearers; i++) {
+    const gtpv1u_rb_t *new_rb = &bearers[i];
+
+    // Find existing bearer by DRB ID
+    auto existing_it =
+        std::find_if(uedata.rbs, uedata.rbs + uedata.n_rbs, [new_rb](const gtpv1u_rb_t &rb) { return rb.rb_id == new_rb->rb_id; });
+
+    // Remove QFIs from all bearers to ensure one-to-one mapping
+    for (int k = 0; k < new_rb->n_qfis; k++) {
+      gtpu_remove_qfi(new_rb->qfi[k], uedata.rbs, uedata.n_rbs);
+    }
+
+    gtpv1u_rb_t *target_rb;
+    if (existing_it != uedata.rbs + uedata.n_rbs) {
+      // Use existing bearer
+      target_rb = &*existing_it;
+    } else {
+      // Prepare new bearer entry
+      DevAssert(uedata.n_rbs <= NR_GTPV1U_MAX_BEARERS_PER_UE);
+      DevAssert(uedata.rbs[uedata.n_rbs].n_qfis <= MAX_QOS_FLOWS);
+      target_rb = &uedata.rbs[uedata.n_rbs++];
+      target_rb->rb_id = new_rb->rb_id;
+      target_rb->n_qfis = 0;
+    }
+
+    // Add QFIs to target bearer (with de-duplication)
+    gtpu_add_qfi(target_rb, new_rb);
+  }
+
+  // Recompute total_qfis after merge to enforce limits
+  total_qfis = gtpu_compute_total_qfis(uedata.rbs, uedata.n_rbs);
+  DevAssert(total_qfis <= MAX_QOS_FLOWS);
+
+  LOG_I(GTPU,
+        "[%ld] N3 update: ue=%ld pdusession_id=%d updated %d bearers (total_qfis=%d)\n",
+        instance,
+        ue_id,
+        pdusession_id,
+        n_bearers,
+        total_qfis);
+
+  pthread_mutex_unlock(&globGtp.gtp_lock);
+  return 0;
+}
+
 int gtpv1u_create_s1u_tunnel(instance_t instance,
                              const gtpv1u_enb_create_tunnel_req_t *create_tunnel_req,
                              gtpv1u_enb_create_tunnel_resp_t *create_tunnel_resp,
@@ -758,9 +976,10 @@ int gtpv1u_create_s1u_tunnel(instance_t instance,
     teid_t teid = newGtpuCreateTunnel(compatInst(instance),
                                       create_tunnel_req->rnti,
                                       incoming_rb_id,
+                                      0,
+                                      NULL,
                                       create_tunnel_req->eps_bearer_id[i],
                                       create_tunnel_req->sgw_S1u_teid[i],
-                                      -1, // no pdu session in 4G
                                       create_tunnel_req->sgw_addr[i],
                                       callBack,
                                       NULL);
@@ -825,36 +1044,34 @@ int gtpv1u_create_ngu_tunnel(const instance_t instance,
                              gtpCallbackSDAP callBackSDAP)
 {
   LOG_D(GTPU,
-        "[%ld] Start create tunnels for ue id %lu, num_tunnels %d, TEID 0x%x\n",
+        "[%ld] Create tunnel for UE ID %lu, outgoing TEID 0x%x\n",
         instance,
         create_tunnel_req->ue_id,
-        create_tunnel_req->num_tunnels,
-        create_tunnel_req->outgoing_teid[0]);
+        create_tunnel_req->outgoing_teid);
   pthread_mutex_lock(&globGtp.gtp_lock);
   getInstRetInt(compatInst(instance));
 
   uint8_t addr[inst->foundAddrLen];
   memcpy(addr, inst->foundAddr, inst->foundAddrLen);
   pthread_mutex_unlock(&globGtp.gtp_lock);
-  for (int i = 0; i < create_tunnel_req->num_tunnels; i++) {
-    teid_t teid = newGtpuCreateTunnel(instance,
-                                      create_tunnel_req->ue_id,
-                                      create_tunnel_req->incoming_rb_id[i],
-                                      create_tunnel_req->pdusession_id[i],
-                                      create_tunnel_req->outgoing_teid[i],
-                                      create_tunnel_req->outgoing_qfi[i],
-                                      create_tunnel_req->dst_addr[i],
-                                      callBack,
-                                      callBackSDAP);
-    create_tunnel_resp->status = 0;
-    create_tunnel_resp->ue_id = create_tunnel_req->ue_id;
-    create_tunnel_resp->num_tunnels = create_tunnel_req->num_tunnels;
-    create_tunnel_resp->gnb_NGu_teid[i] = teid;
-    memcpy(create_tunnel_resp->gnb_addr.buffer, addr, sizeof(addr));
-    create_tunnel_resp->gnb_addr.length = sizeof(addr);
-    create_tunnel_resp->pdusession_id[i] = create_tunnel_req->pdusession_id[i];
-  }
-
+  /* GTP-U Create Tunnel */
+  teid_t teid = newGtpuCreateTunnel(instance,
+                                    create_tunnel_req->ue_id,
+                                    create_tunnel_req->incoming_rb_id,
+                                    create_tunnel_req->n_rbs,
+                                    create_tunnel_req->bearers,
+                                    create_tunnel_req->pdusession_id,
+                                    create_tunnel_req->outgoing_teid,
+                                    create_tunnel_req->dst_addr,
+                                    callBack,
+                                    callBackSDAP);
+  /* Fill response */
+  create_tunnel_resp->status = 0;
+  create_tunnel_resp->ue_id = create_tunnel_req->ue_id;
+  create_tunnel_resp->gnb_NGu_teid = teid;
+  memcpy(create_tunnel_resp->gnb_addr.buffer, addr, sizeof(addr));
+  create_tunnel_resp->gnb_addr.length = sizeof(addr);
+  create_tunnel_resp->pdusession_id = create_tunnel_req->pdusession_id;
   return !GTPNOK;
 }
 
@@ -1201,7 +1418,9 @@ static int Gtpv1uHandleGpdu(int h, uint8_t *msgBuf, uint32_t msgBufLen, const st
   // manyother attributes may come from create tunnel
   protocol_ctxt_t ctxt = { .enb_flag = 1, .rntiMaybeUEid = uedata.ue_id, };
   const srb_flag_t srb_flag = SRB_FLAG_NO;
-  const rb_id_t rb_id = uedata.incoming_rb_id;
+  /** Default to incoming bearer ID (F1-U: direct mapping, 1:1 tunnel per DRB)
+   * For N3-U: overwritten based on QFI lookup (SDAP routes based on QFI, not bearer ID) */
+  uint16_t rb_id = uedata.incoming_rb_id;
   const mui_t mui = RLC_MUI_UNDEFINED;
   const confirm_t confirm = RLC_SDU_CONFIRM_NO;
   const sdu_size_t sdu_buffer_size = msgBufLen - offset;
@@ -1211,7 +1430,29 @@ static int Gtpv1uHandleGpdu(int h, uint8_t *msgBuf, uint32_t msgBufLen, const st
   const uint32_t destinationL2Id = 0;
 
   if (sdu_buffer_size > 0) {
-    if (qfi != -1 && uedata.callBackSDAP) {
+    /** N3-U tunnel with QFI marking: route to correct DRB based on QFI extracted from extension header */
+    if (qfi != NO_QFI && uedata.callBackSDAP) {
+      DevAssert(uedata.n_rbs <= NR_GTPV1U_MAX_BEARERS_PER_UE);
+      /** Search bearer-to-QFI mappings to find which DRB handles this QFI */
+      bool found = false;
+      for (int i = 0; i < uedata.n_rbs && !found; i++) {
+        for (int j = 0; j < uedata.rbs[i].n_qfis && !found; j++) {
+          if (uedata.rbs[i].qfi[j] == qfi) {
+            LOG_D(GTPU, "Found matching bearer: %d for QFI %d\n", uedata.rbs[i].rb_id, qfi);
+            /** Found matching bearer: set DRB ID for SDAP routing */
+            rb_id = uedata.rbs[i].rb_id;
+            found = true;
+            break;
+          }
+        }
+      }
+      if (!found) {
+        /** QFI not found in any bearer: reject packet
+         * This can happen only if QFI is misconfigured or bearer setup is incomplete, not normal operation */
+        LOG_E(GTPU, "[%d] QFI %d not found in any bearer for UE %lu, PDU session %d\n", h, qfi, uedata.ue_id, uedata.pdusession_id);
+        return GTPNOK;
+      }
+      LOG_D(GTPU, "DL RX: ue=%ld qfi=%d -> resolved drb=%d (pdusession=%d)\n", uedata.ue_id, qfi, rb_id, uedata.pdusession_id);
       if (!uedata.callBackSDAP(&ctxt,
                                        uedata.ue_id,
                                        srb_flag,
@@ -1227,6 +1468,12 @@ static int Gtpv1uHandleGpdu(int h, uint8_t *msgBuf, uint32_t msgBufLen, const st
                                        uedata.pdusession_id))
         LOG_E(GTPU, "[%d] down layer refused incoming packet\n", h);
     } else {
+      /* No QFI present: for N3-U tunnels with single DRB, resolve rb_id from bearer mapping
+       * For F1-U tunnels: rb_id is already set from incoming_rb_id (direct mapping) */
+      if (rb_id == NO_RB_ID && uedata.n_rbs > 0) {
+        DevAssert(uedata.n_rbs == 1);
+        rb_id = uedata.rbs[0].rb_id;
+      }
       if (!uedata.callBack(&ctxt, srb_flag, rb_id, mui, confirm, sdu_buffer_size, sdu_buffer, mode, &sourceL2Id, &destinationL2Id))
         LOG_E(GTPU, "[%d] down layer refused incoming packet\n", h);
     }

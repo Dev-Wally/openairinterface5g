@@ -9,8 +9,13 @@
 #define GTPNOK -1
 
 # define GTPU_HEADER_OVERHEAD_MAX 64
+/** NO_RB_ID: out of range value for N3-U tunnels (SDAP routes based on QFI, not bearer ID)
+ * For N3-U tunnels: incoming_rb_id is NO_RB_ID (0x100), SDAP callback extracts QFI and routes to correct DRB */
+#define NO_RB_ID (0x100)
 
 #include "common/platform_types.h"
+#include "openair2/COMMON/gtpv1_u_messages_types.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -106,12 +111,18 @@ typedef struct gtpv1u_gnb_delete_tunnel_req_s gtpv1u_gnb_delete_tunnel_req_t;
   teid_t newGtpuCreateTunnel(instance_t instance,
                              ue_id_t ue_id,
                              int incoming_bearer_id,
-                             int outgoing_rb_id,
-                             teid_t teid,
-                             int outgoing_qfi,
+                             const uint8_t n_bearers,
+                             const gtpv1u_rb_t *bearers,
+                             int outgoing_bearer_id,
+                             teid_t outgoing_teid,
                              transport_layer_addr_t remoteAddr,
                              gtpCallback callBack,
                              gtpCallbackSDAP callBackSDAP);
+  int newGtpuUpdateTunnel(instance_t instance,
+                          ue_id_t ue_id,
+                          int pdusession_id,
+                          const uint8_t n_bearers,
+                          const gtpv1u_rb_t *bearers);
 
   void GtpuUpdateTunnelOutgoingAddressAndTeid(instance_t instance,
                                     ue_id_t ue_id,
@@ -123,6 +134,8 @@ typedef struct gtpv1u_gnb_delete_tunnel_req_s gtpv1u_gnb_delete_tunnel_req_t;
   int newGtpuDeleteAllTunnels(instance_t instance, ue_id_t ue_id);
 
   void gtpv1uSendDirect(instance_t instance, ue_id_t ue_id, int bearer_id, uint8_t *buf, size_t len, bool seqNumFlag, bool npduNumFlag);
+  void gtpv1uSendDirectWithQFI(instance_t instance, ue_id_t ue_id, int bearer_id, int qfi, uint8_t *buf, size_t len);
+
   void gtpv1uSendDirectWithNRUSeqNum(instance_t instance,
                                      ue_id_t ue_id,
                                      int bearer_id,

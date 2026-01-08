@@ -91,9 +91,7 @@ typedef struct nr_e_rab_param_s {
 
 typedef enum pdu_session_satus_e {
   PDU_SESSION_STATUS_NEW,
-  PDU_SESSION_STATUS_DONE,
   PDU_SESSION_STATUS_ESTABLISHED,
-  PDU_SESSION_STATUS_REESTABLISHED, // after HO
   PDU_SESSION_STATUS_TOMODIFY, // ENDC NSA
   PDU_SESSION_STATUS_FAILED,
   PDU_SESSION_STATUS_TORELEASE, // to release DRB between eNB and UE
@@ -165,6 +163,11 @@ typedef struct {
   int drb_id;
   pdusession_level_qos_parameter_t qos;
 } nr_rrc_qos_t;
+
+typedef struct {
+  uint64_t dl_br;
+  uint64_t ul_br;
+} nr_rrc_ambr_t;
 
 /* forward declaration */
 typedef struct nr_handover_context_s nr_handover_context_t;
@@ -242,6 +245,9 @@ typedef struct gNB_RRC_UE_s {
    * delayed after security (and capability); PDU sessions are stored here */
   int n_initial_pdu;
   pdusession_t *initial_pdus;
+
+  // Aggregate Maximum Bit Rate
+  nr_rrc_ambr_t ambr;
 
   /* Nas Pdu */
   byte_array_t nas_pdu;

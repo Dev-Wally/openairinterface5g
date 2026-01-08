@@ -115,6 +115,7 @@ static e1ap_bearer_setup_req_t get_breq(uint32_t ue_id, long pdu_id, long drb_id
   };
   pdu_session_to_setup_t *pdu = &bearer_req.pduSession[0];
   pdu->sessionId = pdu_id;
+  pdu->sessionType = E1AP_PDU_Session_Type_ipv4;
   pdu->nssai = *nssai;
   pdu->securityIndication.integrityProtectionIndication = SECURITY_NOT_NEEDED;
   pdu->securityIndication.confidentialityProtectionIndication = SECURITY_NOT_NEEDED;
@@ -123,6 +124,17 @@ static e1ap_bearer_setup_req_t get_breq(uint32_t ue_id, long pdu_id, long drb_id
   DRB_nGRAN_to_setup_t *drb = &pdu->DRBnGRanList[0];
   drb->id = drb_id;
   drb->numQosFlow2Setup = 1;
+  drb->qosFlows[0] = (qos_flow_to_setup_t){
+      .qfi = 1,
+      .qos_params.alloc_reten_priority.priority_level = E1AP_PriorityLevel_highest,
+      .qos_params.alloc_reten_priority.preemption_capability = E1AP_Pre_emptionCapability_shall_not_trigger_pre_emption,
+      .qos_params.alloc_reten_priority.preemption_vulnerability = E1AP_Pre_emptionVulnerability_not_pre_emptable,
+      .qos_params.qos_characteristics.qos_type = NON_DYNAMIC,
+      .qos_params.qos_characteristics.non_dynamic.fiveqi = 9,
+  };
+  /* Explicitly set SDAP headers to be absent (false = absent, true = present) */
+  drb->sdap_config.sDAP_Header_UL = false;
+  drb->sdap_config.sDAP_Header_DL = false;
   drb->numCellGroups = 1;
 
   return bearer_req;
@@ -195,9 +207,14 @@ static up_params_t setup_cuup_ue_ng(sctp_assoc_t assoc_id, const e1ap_nssai_t *n
   in_addr_t addr_lo;
   inet_pton(AF_INET, ip, &addr_lo);
 
-  /* create the local tunnel (i.e., as if we were UPF) */
+  /* create the local tunnel (i.e., as if we were UPF) with N3-U bearer mappings */
   transport_layer_addr_t null_addr = {.length = 32};
-  teid_t teid_lo = newGtpuCreateTunnel(gtp_inst, ue_id, pdu_id, pdu_id, -1, -1, null_addr, NULL, recv_ng);
+  gtpv1u_rb_t bearer = {
+    .rb_id = drb_id,
+    .n_qfis = 1,
+    .qfi = {1}
+  };
+  teid_t teid_lo = newGtpuCreateTunnel(gtp_inst, ue_id, NO_RB_ID, 1, &bearer, pdu_id, -1, null_addr, NULL, recv_ng);
   UP_TL_information_t tnl = {.teId = teid_lo};
   memcpy(&tnl.tlAddress, &addr_lo, 4);
 
@@ -295,7 +312,7 @@ static void setup_cuup_ue_f1(sctp_assoc_t assoc_id, uint32_t ue_id, instance_t g
   /* create tunnel (i.e., as if we were DU) */
   transport_layer_addr_t addr = {.length = 32};
   memcpy(addr.buffer, &rm.tl_info.tlAddress, 4);
-  teid_t teid_lo = newGtpuCreateTunnel(gtp_inst, ue_id, drb_id, drb_id, rm.tl_info.teId, -1, addr, recv_f1, NULL);
+  teid_t teid_lo = newGtpuCreateTunnel(gtp_inst, ue_id, drb_id, 0, NULL, drb_id, rm.tl_info.teId, addr, recv_f1, NULL);
 
   up_params_t lo = {.tl_info.teId = teid_lo, .cell_group_id = rm.cell_group_id};
   inet_pton(AF_INET, ip, &lo.tl_info.tlAddress);
@@ -418,7 +435,9 @@ static void *sender_thread(void *v)
 {
   struct thr_data *d = v;
 
-  size_t oh = d->is_ul ? 3 : 0;
+  // Overhead: PDCP header (2 bytes) for UL packets
+  // SDAP headers are disabled, so only PDCP header is added
+  size_t oh = d->is_ul ? 2 : 0;
   size_t packet_len = d->data_len + oh;
   uint8_t buf[packet_len];
   memset(buf, 0, packet_len);

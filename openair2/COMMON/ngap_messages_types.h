@@ -227,18 +227,21 @@ typedef struct pdusession_setup_s {
   pdusession_associate_qosflow_t associated_qos_flows[MAX_QOS_FLOWS];
 } pdusession_setup_t;
 
+/* QoS Flow Add or Modify Response Item (3GPP TS 38.413 9.2.1.6) */
 typedef struct qos_flow_tobe_modified_s {
-  uint8_t qfi; // 0~63
-} qos_flow_tobe_modified_t;
+  // QoS Flow Identifier
+  uint8_t qfi;
+} qos_flow_addmod_response_item_t;
 
+/* PDU Session Resource Modify Response Item (3GPP TS 38.413 9.2.1.6) */
 typedef struct pdusession_modify_s {
-  /* Unique pdusession_id for the UE. */
+  // PDU Session ID
   uint8_t pdusession_id;
-
+  /* PDU Session Resource Modify Response Transfer */
+  // QoS Flow Add or Modify Response List
   uint8_t nb_of_qos_flow;
-
   // qos_flow_add_or_modify
-  qos_flow_tobe_modified_t qos[MAX_QOS_FLOWS];
+  qos_flow_addmod_response_item_t qos[MAX_QOS_FLOWS];
 } pdusession_modify_t;
 
 /* Cause (9.3.1.2 of 3GPP TS 38.413) */
@@ -874,31 +877,55 @@ typedef struct {
   uint8_t pdu_session_id[NGAP_MAX_PDU_SESSION];
 } ngap_ue_release_complete_t;
 
+/* QoS Flow to Release Item (9.3.1.13 3GPP TS 38.413) */
+typedef struct qos_flow_to_release_s {
+  uint8_t qfi;
+  ngap_cause_t cause;
+} qos_flow_to_release_t;
+
+/* PDU Session Resource Modify Request Transfer (9.3.4.3 3GPP TS 38.413) */
+typedef struct {
+  // QoS Flow Add or Modify Request List (Mandatory)
+  uint8_t nb_qos_to_add_modify;
+  pdusession_level_qos_parameter_t qos_to_add_modify[MAX_QOS_FLOWS];
+  // QoS Flow to Release List (Optional)
+  uint8_t nb_qos_to_release;
+  qos_flow_to_release_t qos_to_release[MAX_QOS_FLOWS];
+} pdusession_mod_req_transfer_t;
+
+/* PDU Session Resource Setup/Modify Request Item */
+typedef struct {
+  // PDU Session ID (Mandatory)
+  int pdusession_id;
+  // NAS PDU (Optional)
+  byte_array_t nas_pdu;
+  // S-NSSAI (Optional)
+  nssai_t nssai;
+  // PDU Session Resource Modify Request Transfer (Mandatory)
+  pdusession_mod_req_transfer_t pdusessionTransfer;
+} pdusession_resource_mod_item_t;
+
 typedef struct ngap_pdusession_modify_req_s {
-  /* AMF UE id  */
+  /* AMF UE NGAP ID (Mandatory) */
   uint64_t amf_ue_ngap_id;
-
-  /* gNB ue ngap id as initialized by NGAP layer */
+  /* RAN UE NGAP ID (Mandatory) */
   uint32_t  gNB_ue_ngap_id;
-
-  /* Number of pdusession to be modify in the list */
+  /* PDU Session Resource Modify Request List (Mandatory) */
   uint16_t nb_pdusessions_tomodify;
-
-  // PDU Session Resource Modify Request List
-  pdusession_resource_item_t pdusession[NGAP_MAX_PDU_SESSION];
+  pdusession_resource_mod_item_t pdusession[NGAP_MAX_PDU_SESSION];
 } ngap_pdusession_modify_req_t;
 
+/* 9.2.1.6 of 3GPP TS 38.413 */
 typedef struct ngap_pdusession_modify_resp_s {
+  // RAN UE NGAP ID
   uint32_t  gNB_ue_ngap_id;
-
-  /* Number of pdusession modify-ed in the list */
+  // AMF UE NGAP ID
+  uint64_t amf_ue_ngap_id;
+  // PDU Session Resource Modify Response List (0..256)
   uint16_t nb_of_pdusessions;
-  /* list of pdusession modify-ed by RRC layers */
   pdusession_modify_t pdusessions[NGAP_MAX_PDU_SESSION];
-
-  /* Number of pdusession failed to be modify in list */
+  // PDU Session Resource Failed to Modify List (0..256)
   uint16_t nb_of_pdusessions_failed;
-  /* list of pdusessions that failed to be modify */
   pdusession_failed_t pdusessions_failed[NGAP_MAX_PDU_SESSION];
 } ngap_pdusession_modify_resp_t;
 
