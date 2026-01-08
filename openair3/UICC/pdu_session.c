@@ -100,7 +100,7 @@ int get_pdu_session_configs(int module_id, pdu_session_config_t *configs, int ma
   int ret = config_getlist(config_get_if(), &pdu_sess_list, pdu_sess_params, sizeofArray(pdu_sess_params), NULL);
   if (ret < 0) {
     // couldn't load configuration from pdu_sessions, caller has to handle
-    return 0;
+    return -1;
   }
 
   int num = pdu_sess_list.numelt;
