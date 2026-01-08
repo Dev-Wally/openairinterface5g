@@ -45,8 +45,8 @@ extern uint16_t NB_UE_INST;
       {"amf",              "USIM amf\n",           0,         .strptr=&uicc->amfStr,               .defstrval="8000",    TYPE_STRING,    0 }, \
       {"sqn",              "USIM sqn\n",           0,         .strptr=&uicc->sqnStr,               .defstrval="000000",  TYPE_STRING,    0 }, \
       {"dnn",              "UE dnn (apn)\n",       0,         .strptr=&uicc->dnnStr,               .defstrval="oai",     TYPE_STRING,    0 }, \
-      {"nssai_sst",        "UE nssai\n",           0,         .iptr=&uicc->nssai_sst,              .defintval=1,    TYPE_INT,    0 }, \
-      {"nssai_sd",         "UE nssai\n",           0,         .iptr=&uicc->nssai_sd,               .defintval=0xffffff,  TYPE_INT,       0 }, \
+      {"nssai_sst",        "UE nssai\n",           0,         .iptr=&uicc->nssai_sst,              .defintval=1,        TYPE_INT,    0 }, \
+      {"nssai_sd",         "UE nssai\n",           0,         .iptr=&uicc->nssai_sd,               .defintval=0xffffff, TYPE_INT,       0 }, \
       {"imeisv",           "IMEISV\n",             0,         .strptr=&uicc->imeisvStr,            .defstrval="6754567890123413",           TYPE_STRING,    0 }, \
   };
 
@@ -112,6 +112,38 @@ uicc_t * checkUicc(int Mod_id) {
     char uiccName[64];
     sprintf(uiccName,"uicc%d",  Mod_id);
     uiccArray[Mod_id]=(void*)init_uicc(uiccName);
+    uicc_t *uicc = uiccArray[Mod_id];
+    uicc->n_pdu_sessions = get_pdu_session_configs(Mod_id, uicc->pdu_sessions, sizeof(uicc->pdu_sessions));
+    if (uicc->n_pdu_sessions > 0) {
+      /* TODO: captures case "config not set"? */
+      pdu_session_config_t *pdu = &uicc->pdu_sessions[0];
+      if (uicc->dnnStr != NULL && strcmp(pdu->dnn, uicc->dnnStr) != 0)
+        LOG_W(SIM, "conflicting DNN config: preferring pdu_sessions.[0].dnn '%s' over %s.dnn '%s'\n", pdu->dnn, uiccName, uicc->dnnStr);
+      if (uicc->nssai_sst != pdu->nssai.sst)
+        LOG_W(SIM,
+              "conflicting NSSAI SST config: preferring pdu_sessions.[0].nssai_sst %d over %s.nssai_sst %d\n",
+              pdu->nssai.sst,
+              uiccName,
+              uicc->nssai_sst);
+      if (uicc->nssai_sd != pdu->nssai.sd)
+        LOG_W(SIM,
+              "conflicting NSSAI SD config: preferring pdu_sessions.[0].nssai_sst %d over %s.nssai_sst %d\n",
+              pdu->nssai.sd,
+              uiccName,
+              uicc->nssai_sd);
+    } else if (uicc->n_pdu_sessions < 0) {
+      // we could not load from "new" pdu_sessions list, so read from "legacy"
+      // config
+      LOG_W(SIM, "loading PDU session parameters from UICC configuration\n");
+      uicc->n_pdu_sessions = 1;
+      pdu_session_config_t *pdu = &uicc->pdu_sessions[0];
+      AssertFatal(uicc->dnnStr != NULL, "no default DNN, cannot create\n");
+      pdu->id = 10; // TODO: was get_softmodem_params()->default_pdu_session_id, should be kept?
+      pdu->dnn = strdup(uicc->dnnStr);
+      pdu->nssai.sst = uicc->nssai_sst;
+      pdu->nssai.sd = uicc->nssai_sd;
+      pdu->type = 1; /* PDU_SESSION_TYPE_IPV4 */
+    } // else: uicc->n_pdu_sessions == 0 => don't request a PDU session
   }
   return (uicc_t*) uiccArray[Mod_id];  
 }
