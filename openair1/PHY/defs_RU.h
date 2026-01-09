@@ -490,8 +490,8 @@ typedef struct RU_t_s {
   /// FAPI confiuration
   nfapi_nr_config_request_scf_t  config;
   /// Frame parameters
-  struct LTE_DL_FRAME_PARMS *frame_parms;
-  struct NR_DL_FRAME_PARMS *nr_frame_parms;
+  struct LTE_DL_FRAME_PARMS_s *frame_parms;
+  struct NR_DL_FRAME_PARMS_s *nr_frame_parms;
   ///timing offset used in TDD
   int N_TA_offset;
   /// SF extension used in TDD (unit: number of samples at 30.72MHz) (this is an expert option)
@@ -499,7 +499,7 @@ typedef struct RU_t_s {
   /// "end of burst delay" used in TDD (unit: number of samples at 30.72MHz) (this is an expert option)
   int end_of_burst_delay;
   /// RF device descriptor
-  openair0_device rfdevice;
+  openair0_device_t rfdevice;
   /// HW configuration
   openair0_config_t openair0_cfg;
   /// Number of NBs using this RU
@@ -511,7 +511,7 @@ typedef struct RU_t_s {
   /// Mapping of antenna ports to RF chain index
   openair0_rf_map rf_map;
   /// IF device descriptor
-  openair0_device ifdevice;
+  openair0_device_t ifdevice;
   /// Pointer for ifdevice buffer struct
   if_buffer_t ifbuffer;
   /// if prach processing is to be performed in RU

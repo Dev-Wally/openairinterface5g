@@ -472,7 +472,7 @@ static float get_rx_gain_db(rfsimulator_state_t *rfsimulator, uint rx_beam, uint
   return rfsimulator->beam_ctrl->beam_gains[rx_beam][tx_beam];
 }
 
-static int rfsimulator_set_beams(openair0_device *device, uint64_t beam_map, openair0_timestamp timestamp)
+static int rfsimulator_set_beams(openair0_device_t *device, uint64_t beam_map, openair0_timestamp timestamp)
 {
   rfsimulator_state_t *s = static_cast<rfsimulator_state_t *>(device->priv);
   rfsim_beam_ctrl_t *beam_ctrl = s->beam_ctrl;
@@ -484,7 +484,7 @@ static int rfsimulator_set_beams(openair0_device *device, uint64_t beam_map, ope
   return 0;
 }
 
-static int rfsimulator_set_beams_vector(openair0_device *device, int* beams, int num_beams, openair0_timestamp timestamp)
+static int rfsimulator_set_beams_vector(openair0_device_t *device, int* beams, int num_beams, openair0_timestamp timestamp)
 {
   rfsimulator_state_t *s = static_cast<rfsimulator_state_t *>(device->priv);
   rfsim_beam_ctrl_t *beam_ctrl = s->beam_ctrl;
@@ -775,7 +775,7 @@ static int rfsimu_vtime_cmd(char *buff, int debug, telnet_printfunc_t prnt, void
   return CMDSTATUS_FOUND;
 }
 
-static int startServer(openair0_device *device)
+static int startServer(openair0_device_t *device)
 {
   int sock = -1;
   struct addrinfo *results = NULL;
@@ -885,7 +885,7 @@ static int client_try_connect(const char *host, uint16_t port)
   return sock;
 }
 
-static int startClient(openair0_device *device)
+static int startClient(openair0_device_t *device)
 {
   rfsimulator_state_t *t = static_cast<rfsimulator_state_t *>(device->priv);
   t->role = SIMU_ROLE_CLIENT;
@@ -986,7 +986,7 @@ static int rfsimulator_write_internal(rfsimulator_state_t *t,
   return nsamps;
 }
 
-static int rfsimulator_write_beams(openair0_device *device,
+static int rfsimulator_write_beams(openair0_device_t *device,
                                    openair0_timestamp timestamp,
                                    void ***samplesVoid,
                                    int nsamps,
@@ -1022,7 +1022,7 @@ static int rfsimulator_write_beams(openair0_device *device,
   return nsamps_initial;
 }
 
-static int rfsimulator_write(openair0_device *device, openair0_timestamp timestamp, void **buff, int nsamps, int cc, int flags)
+static int rfsimulator_write(openair0_device_t *device, openair0_timestamp timestamp, void **buff, int nsamps, int cc, int flags)
 {
   void **tmp = buff;
   return rfsimulator_write_beams(device, timestamp, &tmp, nsamps, cc, 1, flags);
@@ -1355,7 +1355,7 @@ static void rfsimulator_read_internal(rfsimulator_state_t *t,
   }
 }
 
-static int rfsimulator_read_beams(openair0_device *device,
+static int rfsimulator_read_beams(openair0_device_t *device,
                                   openair0_timestamp *ptimestamp,
                                   void ***samplesVoid,
                                   int nsamps,
@@ -1502,20 +1502,20 @@ static int rfsimulator_read_beams(openair0_device *device,
   return nsamps;
 }
 
-static int rfsimulator_read(openair0_device *device, openair0_timestamp *ptimestamp, void **samplesVoid, int nsamps, int nbAnt)
+static int rfsimulator_read(openair0_device_t *device, openair0_timestamp *ptimestamp, void **samplesVoid, int nsamps, int nbAnt)
 {
   return rfsimulator_read_beams(device, ptimestamp, &samplesVoid, nsamps, nbAnt, 1);
 }
 
-static int rfsimulator_get_stats(openair0_device *device)
+static int rfsimulator_get_stats(openair0_device_t *device)
 {
   return 0;
 }
-static int rfsimulator_reset_stats(openair0_device *device)
+static int rfsimulator_reset_stats(openair0_device_t *device)
 {
   return 0;
 }
-static void rfsimulator_end(openair0_device *device)
+static void rfsimulator_end(openair0_device_t *device)
 {
   rfsimulator_state_t *s = static_cast<rfsimulator_state_t *>(device->priv);
   for (int i = 0; i < MAX_FD_RFSIMU; i++) {
@@ -1529,7 +1529,7 @@ static void rfsimulator_end(openair0_device *device)
   close(s->epollfd);
   free(s);
 }
-static void stopServer(openair0_device *device)
+static void stopServer(openair0_device_t *device)
 {
   rfsimulator_state_t *t = (rfsimulator_state_t *)device->priv;
   DevAssert(t != NULL);
@@ -1537,26 +1537,26 @@ static void stopServer(openair0_device *device)
   rfsimulator_end(device);
 }
 
-static int rfsimulator_stop(openair0_device *device)
+static int rfsimulator_stop(openair0_device_t *device)
 {
   return 0;
 }
-static int rfsimulator_set_freq(openair0_device *device, openair0_config_t *openair0_cfg)
+static int rfsimulator_set_freq(openair0_device_t *device, openair0_config_t *openair0_cfg)
 {
   rfsimulator_state_t *s = static_cast<rfsimulator_state_t *>(device->priv);
   s->rx_freq = openair0_cfg->rx_freq[0];
   return 0;
 }
-static int rfsimulator_set_gains(openair0_device *device, openair0_config_t *openair0_cfg)
+static int rfsimulator_set_gains(openair0_device_t *device, openair0_config_t *openair0_cfg)
 {
   return 0;
 }
-static int rfsimulator_write_init(openair0_device *device)
+static int rfsimulator_write_init(openair0_device_t *device)
 {
   return 0;
 }
 
-extern "C" __attribute__((__visibility__("default"))) int device_init(openair0_device *device, openair0_config_t *openair0_cfg)
+extern "C" __attribute__((__visibility__("default"))) int device_init(openair0_device_t *device, openair0_config_t *openair0_cfg)
 {
   // to change the log level, use this on command line
   // --log_config.hw_log_level debug

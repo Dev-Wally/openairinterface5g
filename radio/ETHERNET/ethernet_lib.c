@@ -51,12 +51,12 @@ int num_devices_eth = 0;
 struct sockaddr_in dest_addr[MAX_INST];
 int dest_addr_len[MAX_INST];
 
-int load_lib(openair0_device *device,
+int load_lib(openair0_device_t *device,
              openair0_config_t *openair0_cfg,
              eth_params_t *cfg,
              uint8_t flag);
 
-int trx_eth_start(openair0_device *device)
+int trx_eth_start(openair0_device_t *device)
 {
     eth_state_t *eth = (eth_state_t*)device->priv;
 
@@ -226,7 +226,7 @@ int trx_eth_start(openair0_device *device)
 }
 
 
-void trx_eth_end(openair0_device *device)
+void trx_eth_end(openair0_device_t *device)
 {
     eth_state_t *eth = (eth_state_t*)device->priv;
     /* destroys socket only for the processes that call the eth_end fuction-- shutdown() for beaking the pipe */
@@ -241,7 +241,7 @@ void trx_eth_end(openair0_device *device)
 
 
 
-int trx_eth_stop(openair0_device *device) {
+int trx_eth_stop(openair0_device_t *device) {
   eth_state_t *eth = (eth_state_t*)device->priv;
   
   if (eth->flags == ETH_UDP_IF5_ECPRI_MODE) {
@@ -252,35 +252,35 @@ int trx_eth_stop(openair0_device *device) {
 }
 
 
-int trx_eth_set_freq(openair0_device* device, openair0_config_t *openair0_cfg)
+int trx_eth_set_freq(openair0_device_t* device, openair0_config_t *openair0_cfg)
 {
     return(0);
 }
 
 
-int trx_eth_set_gains(openair0_device* device, openair0_config_t *openair0_cfg)
+int trx_eth_set_gains(openair0_device_t* device, openair0_config_t *openair0_cfg)
 {
     return(0);
 }
 
 
-int trx_eth_get_stats(openair0_device* device)
+int trx_eth_get_stats(openair0_device_t* device)
 {
     return(0);
 }
 
 
-int trx_eth_reset_stats(openair0_device* device)
+int trx_eth_reset_stats(openair0_device_t* device)
 {
     return(0);
 }
 
-int trx_eth_write_init(openair0_device *device)
+int trx_eth_write_init(openair0_device_t *device)
 {
     return 0;
 }
 
-int ethernet_tune(openair0_device *device,
+int ethernet_tune(openair0_device_t *device,
                   unsigned int option,
                   int value)
 {
@@ -472,7 +472,7 @@ int ethernet_tune(openair0_device *device,
 }
 
 
-int transport_init(openair0_device *device,
+int transport_init(openair0_device_t *device,
                    openair0_config_t *openair0_cfg,
                    eth_params_t * eth_params )
 {
@@ -578,7 +578,7 @@ unsigned short calc_csum (unsigned short *buf,
 }
 
 
-void dump_dev(openair0_device *device)
+void dump_dev(openair0_device_t *device)
 {
     eth_state_t *eth = (eth_state_t*)device->priv;
 
@@ -595,7 +595,7 @@ void dump_dev(openair0_device *device)
 }
 
 
-void inline dump_txcounters(openair0_device *device)
+void inline dump_txcounters(openair0_device_t *device)
 {
     eth_state_t *eth = (eth_state_t*)device->priv;
     printf("   Ethernet device interface %i, tx counters:\n" ,device->openair0_cfg->Mod_id);
@@ -603,7 +603,7 @@ void inline dump_txcounters(openair0_device *device)
 }
 
 
-void inline dump_rxcounters(openair0_device *device)
+void inline dump_rxcounters(openair0_device_t *device)
 {
     eth_state_t *eth = (eth_state_t*)device->priv;
     printf("   Ethernet device interface %i rx counters:\n" ,device->openair0_cfg->Mod_id);
@@ -611,7 +611,7 @@ void inline dump_rxcounters(openair0_device *device)
 }
 
 
-void inline dump_buff(openair0_device *device,
+void inline dump_buff(openair0_device_t *device,
                       char *buff,
                       unsigned int tx_rx_flag,
                       int nsamps)

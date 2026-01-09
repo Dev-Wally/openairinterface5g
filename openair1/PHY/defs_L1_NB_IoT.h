@@ -672,8 +672,8 @@ typedef struct PHY_VARS_eNB_NB_IoT_s {
   int32_t                                   pusch_stats_BO[NUMBER_OF_UE_MAX][10240];
 
   /// RF and Interface devices per CC
-  openair0_device                           rfdevice;
-  openair0_device                           ifdevice;
+  openair0_device_t                           rfdevice;
+  openair0_device_t                           ifdevice;
   /// Pointer for ifdevice buffer struct
   if_buffer_t                               ifbuffer;
 
@@ -956,7 +956,7 @@ typedef struct {
     time_stats_t tx_prach;
 
     /// RF and Interface devices per CC
-    openair0_device rfdevice;
+    openair0_device_t rfdevice;
     time_stats_t dlsch_encoding_SIC_stats;
     time_stats_t dlsch_scrambling_SIC_stats;
     time_stats_t dlsch_modulation_SIC_stats;

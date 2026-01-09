@@ -495,7 +495,7 @@ typedef struct PHY_VARS_NR_UE_s {
   nr_ue_phy_cpu_stat_t phy_cpu_stats;
 
   /// RF and Interface devices per CC
-  openair0_device rfdevice;
+  openair0_device_t rfdevice;
 
   /// Phase precompensation flag
   bool no_phase_pre_comp;

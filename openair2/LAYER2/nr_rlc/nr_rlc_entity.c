@@ -74,15 +74,15 @@ static void nr_rlc_entity_get_stats(
 nr_rlc_entity_t *new_nr_rlc_entity_am(
     int rx_maxsize,
     int tx_maxsize,
-    void (*deliver_sdu)(void *deliver_sdu_data, struct nr_rlc_entity_t *entity,
+    void (*deliver_sdu)(void *deliver_sdu_data, nr_rlc_entity_t *entity,
                       char *buf, int size),
     void *deliver_sdu_data,
     void (*sdu_successful_delivery)(void *sdu_successful_delivery_data,
-                                    struct nr_rlc_entity_t *entity,
+                                    nr_rlc_entity_t *entity,
                                     int sdu_id),
     void *sdu_successful_delivery_data,
     void (*max_retx_reached)(void *max_retx_reached_data,
-                             struct nr_rlc_entity_t *entity),
+                             nr_rlc_entity_t *entity),
     void *max_retx_reached_data,
     int t_poll_retransmit,
     int t_reassembly,
@@ -153,7 +153,7 @@ nr_rlc_entity_t *new_nr_rlc_entity_am(
 nr_rlc_entity_t *new_nr_rlc_entity_um(
     int rx_maxsize,
     int tx_maxsize,
-    void (*deliver_sdu)(void *deliver_sdu_data, struct nr_rlc_entity_t *entity,
+    void (*deliver_sdu)(void *deliver_sdu_data, nr_rlc_entity_t *entity,
                       char *buf, int size),
     void *deliver_sdu_data,
     int t_reassembly,
@@ -205,7 +205,7 @@ nr_rlc_entity_t *new_nr_rlc_entity_um(
 
 nr_rlc_entity_t *new_nr_rlc_entity_tm(
     int tx_maxsize,
-    void (*deliver_sdu)(void *deliver_sdu_data, struct nr_rlc_entity_t *entity,
+    void (*deliver_sdu)(void *deliver_sdu_data, nr_rlc_entity_t *entity,
                       char *buf, int size),
     void *deliver_sdu_data)
 {

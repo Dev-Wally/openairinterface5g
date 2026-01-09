@@ -817,7 +817,7 @@ typedef struct {
   int instance_cnt_timer;
   /// RF and Interface devices per CC
 
-  openair0_device rfdevice;
+  openair0_device_t rfdevice;
   void *scopeData;
 } PHY_VARS_UE;
 

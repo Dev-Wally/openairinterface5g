@@ -303,7 +303,7 @@ static int nr_pdcp_entity_process_sdu(nr_pdcp_entity_t *entity,
   return header_size + size + integrity_size;
 }
 
-static bool nr_pdcp_entity_check_integrity(struct nr_pdcp_entity_t *entity,
+static bool nr_pdcp_entity_check_integrity(nr_pdcp_entity_t *entity,
                                            const uint8_t *buffer,
                                            int buffer_size,
                                            const nr_pdcp_integrity_data_t *msg_integrity)
@@ -329,7 +329,7 @@ static bool nr_pdcp_entity_check_integrity(struct nr_pdcp_entity_t *entity,
 }
 
 /* may be called several times, take care to clean previous settings */
-static void nr_pdcp_entity_set_security(struct nr_pdcp_entity_t *entity,
+static void nr_pdcp_entity_set_security(nr_pdcp_entity_t *entity,
                                         const nr_pdcp_entity_security_keys_and_algos_t *parameters)
 {
   if (parameters->integrity_algorithm != -1) {
@@ -453,7 +453,7 @@ static void check_t_reordering(nr_pdcp_entity_t *entity)
   }
 }
 
-static void nr_pdcp_entity_set_time(struct nr_pdcp_entity_t *entity, uint64_t now)
+static void nr_pdcp_entity_set_time(nr_pdcp_entity_t *entity, uint64_t now)
 {
   entity->t_current = now;
 
@@ -697,7 +697,7 @@ nr_pdcp_entity_t *new_nr_pdcp_entity(
     int pdusession_id,
     bool has_sdap_rx,
     bool has_sdap_tx,
-    void (*deliver_sdu)(void *deliver_sdu_data, struct nr_pdcp_entity_t *entity,
+    void (*deliver_sdu)(void *deliver_sdu_data, nr_pdcp_entity_t *entity,
                         char *buf, int size,
                         const nr_pdcp_integrity_data_t *msg_integrity),
     void *deliver_sdu_data,

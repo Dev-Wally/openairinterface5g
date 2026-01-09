@@ -58,7 +58,7 @@ uint16_t pck_seq_num = 1;
 uint16_t pck_seq_num_cur=0;
 uint16_t pck_seq_num_prev=0;
 
-int eth_socket_init_udp(openair0_device *device) {
+int eth_socket_init_udp(openair0_device_t *device) {
 
   eth_state_t *eth = (eth_state_t*)device->priv;
   eth_params_t *eth_params = device->eth_params;
@@ -192,7 +192,7 @@ int eth_socket_init_udp(openair0_device *device) {
   return 0;
 }
 
-int trx_eth_read_udp_IF4p5(openair0_device *device, openair0_timestamp *timestamp, void **buff, int nsamps, int cc) {
+int trx_eth_read_udp_IF4p5(openair0_device_t *device, openair0_timestamp *timestamp, void **buff, int nsamps, int cc) {
 
   // Read nblocks info from packet itself
   int nblocks = nsamps;  
@@ -244,7 +244,7 @@ int trx_eth_read_udp_IF4p5(openair0_device *device, openair0_timestamp *timestam
   return(bytes_received);
 }
 
-int trx_eth_write_udp_IF4p5(openair0_device *device, openair0_timestamp timestamp, void **buff, int nsamps, int cc, int flags) {
+int trx_eth_write_udp_IF4p5(openair0_device_t *device, openair0_timestamp timestamp, void **buff, int nsamps, int cc, int flags) {
 
   int nblocks = nsamps;  
   int bytes_sent = 0;
@@ -296,7 +296,7 @@ int trx_eth_write_udp_IF4p5(openair0_device *device, openair0_timestamp timestam
 
 void *trx_eth_write_udp_cmd(udpTXelem_t *udpTXelem) {
 
-  openair0_device *device=udpTXelem->device;
+  openair0_device_t *device=udpTXelem->device;
   openair0_timestamp timestamp = udpTXelem->timestamp;
   void **buff = udpTXelem->buff;
   int nsamps = udpTXelem->nsamps;
@@ -386,7 +386,7 @@ void *trx_eth_write_udp_cmd(udpTXelem_t *udpTXelem) {
   return(NULL);
 }
 
-int trx_eth_write_udp(openair0_device *device, openair0_timestamp timestamp, void **buff, int fd_ind, int nsamps, int flags, int nant) {	
+int trx_eth_write_udp(openair0_device_t *device, openair0_timestamp timestamp, void **buff, int fd_ind, int nsamps, int flags, int nant) {	
 
     union udpTXReqUnion id = {.s={(uint64_t)timestamp,nsamps,0}};
     notifiedFIFO_elt_t *req=newNotifiedFIFO_elt(sizeof(udpTXelem_t), id.p, device->utx[fd_ind]->resp,NULL);
@@ -430,7 +430,7 @@ void *udp_read_thread(void *arg) {
 
   int aid;
   udp_ctx_t *u = (udp_ctx_t *)arg;
-  openair0_device *device=u->device;
+  openair0_device_t *device=u->device;
   fhstate_t *fhstate = &device->fhstate;
   char buffer[UDP_PACKET_SIZE_BYTES(256)];
   int first_read=0;
@@ -487,7 +487,7 @@ void *udp_read_thread(void *arg) {
   return(0);  
 }
 
-int trx_eth_read_udp(openair0_device *device, openair0_timestamp *timestamp, uint32_t **buff, int nsamps) {
+int trx_eth_read_udp(openair0_device_t *device, openair0_timestamp *timestamp, uint32_t **buff, int nsamps) {
   
   fhstate_t *fhstate = &device->fhstate;
   openair0_timestamp prev_read_TS= fhstate->TS_read;
@@ -524,7 +524,7 @@ int trx_eth_read_udp(openair0_device *device, openair0_timestamp *timestamp, uin
 
 
 
-int trx_eth_ctlsend_udp(openair0_device *device, void *msg, ssize_t msg_len) {
+int trx_eth_ctlsend_udp(openair0_device_t *device, void *msg, ssize_t msg_len) {
 
   return(sendto(((eth_state_t*)device->priv)->sockfdc,
 		msg,
@@ -535,7 +535,7 @@ int trx_eth_ctlsend_udp(openair0_device *device, void *msg, ssize_t msg_len) {
 }
 
 
-int trx_eth_ctlrecv_udp(openair0_device *device, void *msg, ssize_t msg_len) {
+int trx_eth_ctlrecv_udp(openair0_device_t *device, void *msg, ssize_t msg_len) {
   
   return (recvfrom(((eth_state_t*)device->priv)->sockfdc,
 		   msg,
