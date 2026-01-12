@@ -1,5 +1,5 @@
 diff --git a/fhi_lib/app/src/common.h b/fhi_lib/app/src/common.h
-index ac5f471..b0f7ed1 100644
+index ac5f471..94c2d7c 100644
 --- a/fhi_lib/app/src/common.h
 +++ b/fhi_lib/app/src/common.h
 @@ -28,7 +28,7 @@
@@ -7,7 +7,7 @@ index ac5f471..b0f7ed1 100644
  #include <rte_mbuf.h>
  
 -#define VERSIONX                "oran_f_release_v1.0"
-+#define VERSIONX                "oran_f_release_v1.5"
++#define VERSIONX                "oran_f_release_v1.6"
  
  #define APP_O_DU  0
  #define APP_O_RU  1
@@ -545,7 +545,7 @@ index 08660f3..2bb5187 100644
  #include <rte_eal.h>
  #include <rte_errno.h>
 diff --git a/fhi_lib/lib/src/xran_common.c b/fhi_lib/lib/src/xran_common.c
-index dc40ad9..2208cd1 100644
+index dc40ad9..1b88013 100644
 --- a/fhi_lib/lib/src/xran_common.c
 +++ b/fhi_lib/lib/src/xran_common.c
 @@ -31,7 +31,10 @@
@@ -568,27 +568,25 @@ index dc40ad9..2208cd1 100644
  static struct timespec sleeptime = {.tv_nsec = 1E3 }; /* 1 us */
  
  extern int32_t first_call;
-@@ -529,13 +534,32 @@ int process_mbuf_batch(struct rte_mbuf* pkt_q[], void* handle, int16_t num, stru
+@@ -529,13 +534,30 @@ int process_mbuf_batch(struct rte_mbuf* pkt_q[], void* handle, int16_t num, stru
              if (pRbMap)
              {
                  /** Get the prb_elem_id */
 +                u_int8_t section_id_tmp;    // hack for LiteON FR2 : receive UP section ID = 13
 +                u_int8_t prb_elem_id_tmp;   // hack for LiteON FR2 : receive UP section ID = 13
 +                if(0 == p_dev_ctx->LiteOnIgnoreUPSectionIdEnable) {
-+                    section_id_tmp = prb_elem_id_tmp = sect_id;
++                    section_id_tmp = prb_elem_id_tmp = sect_id[i];
 +                } else {
-+                    //u_int8_t section_id_tmp = pRbMap->nPrbElm < 20 ? symb_id[i] - 10: symb_id[i]; // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                    //u_int8_t prb_elem_id_tmp = 2*section_id_tmp;                                  // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                    //u_int8_t section_id_tmp = pRbMap->nPrbElm < 10 ? symb_id[i] - 10: symb_id[i]; // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                    //u_int8_t prb_elem_id_tmp = section_id_tmp;                                    // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                    //if (start_prbu !=0)                                                           // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                    //    prb_elem_id_tmp++;                                                        // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
 +                    u_int8_t mixed_ul_sym_start = 0;
 +                    if (xran_fs_get_slot_type(xran_port, CC_ID[i], tti, XRAN_SLOT_TYPE_SP)) {
 +                        mixed_ul_sym_start = XRAN_NUM_OF_SYMBOL_PER_SLOT - xran_fs_get_num_ul_sym_sp(xran_port, CC_ID[i], tti);
 +                    }
 +                    u_int8_t section_id_tmp = symb_id[i] - mixed_ul_sym_start;  // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                    u_int8_t prb_elem_id_tmp = section_id_tmp;                  // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
++                    prb_elem_id_tmp = section_id_tmp;                           // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
++                    //Note for future reference when using MTU 1500
++                    //prb_elem_id_tmp = 2*section_id_tmp;                       // For LiteON FR2 : receive UP section ID = 13, MTU 1500
++                    //if (start_prbu !=0)                                       // For LiteON FR2 : receive UP section ID = 13, MTU 1500
++                    //    prb_elem_id_tmp++;                                    // For LiteON FR2 : receive UP section ID = 13, MTU 1500
 +                }
 +
                  total_sections=0;
@@ -602,7 +600,7 @@ index dc40ad9..2208cd1 100644
                  {
                              prb_elem_id[i] = idxElm;
                              break;
-@@ -544,12 +568,12 @@ int process_mbuf_batch(struct rte_mbuf* pkt_q[], void* handle, int16_t num, stru
+@@ -544,12 +566,12 @@ int process_mbuf_batch(struct rte_mbuf* pkt_q[], void* handle, int16_t num, stru
                  }
                  else
                  {
@@ -617,27 +615,25 @@ index dc40ad9..2208cd1 100644
                      ret_data[i] = MBUF_FREE;
                      continue;
                  }
-@@ -615,13 +639,32 @@ int process_mbuf_batch(struct rte_mbuf* pkt_q[], void* handle, int16_t num, stru
+@@ -615,13 +637,30 @@ int process_mbuf_batch(struct rte_mbuf* pkt_q[], void* handle, int16_t num, stru
              if (pRbMap)
              {
                  /** Get the prb_elem_id */
 +                u_int8_t section_id_tmp;    // hack for LiteON FR2 : receive UP section ID = 13
 +                u_int8_t prb_elem_id_tmp;   // hack for LiteON FR2 : receive UP section ID = 13
 +                if(0 == p_dev_ctx->LiteOnIgnoreUPSectionIdEnable) {
-+                    section_id_tmp = prb_elem_id_tmp = sect_id;
++                    section_id_tmp = prb_elem_id_tmp = sect_id[i];
 +                } else {
-+                    //u_int8_t section_id_tmp = pRbMap->nPrbElm < 20 ? symb_id[i] - 10: symb_id[i]; // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                    //u_int8_t prb_elem_id_tmp = 2*section_id_tmp;                                  // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                    //u_int8_t section_id_tmp = pRbMap->nPrbElm < 10 ? symb_id[i] - 10: symb_id[i]; // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                    //u_int8_t prb_elem_id_tmp = section_id_tmp;                                    // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                    //if (start_prbu !=0)                                                           // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                    //    prb_elem_id_tmp++;                                                        // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
 +                    u_int8_t mixed_ul_sym_start = 0;
 +                    if (xran_fs_get_slot_type(xran_port, CC_ID[i], tti, XRAN_SLOT_TYPE_SP)) {
 +                        mixed_ul_sym_start = XRAN_NUM_OF_SYMBOL_PER_SLOT - xran_fs_get_num_ul_sym_sp(xran_port, CC_ID[i], tti);
 +                    }
 +                    u_int8_t section_id_tmp = symb_id[i] - mixed_ul_sym_start;  // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                    u_int8_t prb_elem_id_tmp = section_id_tmp;                  // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
++                    prb_elem_id_tmp = section_id_tmp;                           // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
++                    //Note for future reference when using MTU 1500
++                    //prb_elem_id_tmp = 2*section_id_tmp;                       // For LiteON FR2 : receive UP section ID = 13, MTU 1500
++                    //if (start_prbu !=0)                                       // For LiteON FR2 : receive UP section ID = 13, MTU 1500
++                    //    prb_elem_id_tmp++;                                    // For LiteON FR2 : receive UP section ID = 13, MTU 1500
 +                }
 +
                  total_sections=0;
@@ -651,7 +647,7 @@ index dc40ad9..2208cd1 100644
                          {
                              prb_elem_id[i] = idxElm;
                              break;
-@@ -630,12 +673,12 @@ int process_mbuf_batch(struct rte_mbuf* pkt_q[], void* handle, int16_t num, stru
+@@ -630,12 +669,12 @@ int process_mbuf_batch(struct rte_mbuf* pkt_q[], void* handle, int16_t num, stru
                  }
                  else
                  {
@@ -666,7 +662,7 @@ index dc40ad9..2208cd1 100644
                      ret_data[i] = MBUF_FREE;
                      continue;
                  }
-@@ -714,11 +757,14 @@ process_mbuf(struct rte_mbuf *pkt, void* handle, struct xran_eaxc_info *p_cid)
+@@ -714,11 +753,14 @@ process_mbuf(struct rte_mbuf *pkt, void* handle, struct xran_eaxc_info *p_cid)
      uint8_t compMeth = 0;
      uint8_t iqWidth = 0;
  
@@ -681,7 +677,7 @@ index dc40ad9..2208cd1 100644
  
      if(first_call == 0)
          return ret;
-@@ -733,9 +779,9 @@ process_mbuf(struct rte_mbuf *pkt, void* handle, struct xran_eaxc_info *p_cid)
+@@ -733,9 +775,9 @@ process_mbuf(struct rte_mbuf *pkt, void* handle, struct xran_eaxc_info *p_cid)
          return MBUF_FREE;
  
      num_bytes = xran_extract_iq_samples(pkt, &iq_samp_buf,
@@ -693,7 +689,7 @@ index dc40ad9..2208cd1 100644
      if (num_bytes <= 0)
      {
          print_err("num_bytes is wrong [%d]\n", num_bytes);
-@@ -781,10 +827,9 @@ process_mbuf(struct rte_mbuf *pkt, void* handle, struct xran_eaxc_info *p_cid)
+@@ -781,10 +823,9 @@ process_mbuf(struct rte_mbuf *pkt, void* handle, struct xran_eaxc_info *p_cid)
  
      else
      {
@@ -707,7 +703,7 @@ index dc40ad9..2208cd1 100644
  #ifndef FCN_ADAPT
          if(valid_res != 0)
          {
-@@ -807,8 +852,7 @@ process_mbuf(struct rte_mbuf *pkt, void* handle, struct xran_eaxc_info *p_cid)
+@@ -807,8 +848,7 @@ process_mbuf(struct rte_mbuf *pkt, void* handle, struct xran_eaxc_info *p_cid)
              PrachCfg = &(p_dev_ctx->PrachCPConfig);
          }
  
@@ -717,7 +713,7 @@ index dc40ad9..2208cd1 100644
          /* PRACH packet has ruportid = num_eAxc + ant_id */
              Ant_ID -= PrachCfg->eAxC_offset;
          symbol_total_bytes[p_dev_ctx->xran_port_id][CC_ID][Ant_ID] += num_bytes;
-@@ -1412,7 +1456,7 @@ int generate_cpmsg_prach(void *pHandle, struct xran_cp_gen_params *params, struc
+@@ -1412,7 +1452,7 @@ int generate_cpmsg_prach(void *pHandle, struct xran_cp_gen_params *params, struc
      if(XRAN_FILTERINDEX_PRACH_ABC == pPrachCPConfig->filterIdx)
      {
      timeOffset = timeOffset >> nNumerology; //original number is Tc, convert to Ts based on mu
@@ -726,7 +722,7 @@ index dc40ad9..2208cd1 100644
          timeOffset += 16;
      }
      else
-@@ -1547,8 +1591,7 @@ int32_t ring_processing_func(void* args)
+@@ -1547,8 +1587,7 @@ int32_t ring_processing_func(void* args)
  
      for (i = 0; i < ctx->io_cfg.num_vfs && i < XRAN_VF_MAX; i++){
          for(qi = 0; qi < ctx->rxq_per_port[i]; qi++) {
@@ -1086,7 +1082,7 @@ index 7ed0a3a..8e66945 100644
  #ifdef __cplusplus
  }
 diff --git a/fhi_lib/lib/src/xran_main.c b/fhi_lib/lib/src/xran_main.c
-index 7c472d7..6866521 100644
+index 7c472d7..7c7cf91 100644
 --- a/fhi_lib/lib/src/xran_main.c
 +++ b/fhi_lib/lib/src/xran_main.c
 @@ -35,7 +35,11 @@
@@ -1141,7 +1137,7 @@ index 7c472d7..6866521 100644
  
                              beam_id = xran_get_beamid(pHandle, XRAN_DIR_UL, cc_id, port_id, slot_id);
 +                            pBufList = &(p_xran_dev_ctx->sFrontHaulRxPrbMapBbuIoBufCtrl[buf_id][cc_id][ant_id].sBufferList);
-+                            struct xran_prb_map *prbMap = pBufList->pBuffers->pData;
++                            struct xran_prb_map *prbMap = (struct xran_prb_map *)pBufList->pBuffers->pData;
 +                            struct xran_prb_elm *pPrbElm = &prbMap->prbMap[0]; //mjoang
 +                            beam_id = pPrbElm->nBeamIndex;
                              ret = generate_cpmsg_prach(pHandle, &params, sect_geninfo, mbuf, p_xran_dev_ctx,
@@ -1152,7 +1148,7 @@ index 7c472d7..6866521 100644
  
                              beam_id = xran_get_beamid(pHandle, XRAN_DIR_UL, cc_id, port_id, slot_id);
 +                            pBufList = &(p_xran_dev_ctx->sFrontHaulRxPrbMapBbuIoBufCtrl[buf_id][cc_id][ant_id].sBufferList);
-+                            struct xran_prb_map *prbMap = pBufList->pBuffers->pData;
++                            struct xran_prb_map *prbMap = (struct xran_prb_map *)pBufList->pBuffers->pData;
 +                            struct xran_prb_elm *pPrbElm = &prbMap->prbMap[0]; //mjoang
 +                            beam_id = pPrbElm->nBeamIndex;
                          ret = generate_cpmsg_prach(pHandle, &params, sect_geninfo, mbuf, p_xran_dev_ctx,
@@ -1850,7 +1846,7 @@ index 7d4a5d0..b9b44ac 100644
  #endif
  }
 diff --git a/fhi_lib/lib/src/xran_rx_proc.c b/fhi_lib/lib/src/xran_rx_proc.c
-index e7056f4..81216bf 100644
+index e7056f4..34b6d3b 100644
 --- a/fhi_lib/lib/src/xran_rx_proc.c
 +++ b/fhi_lib/lib/src/xran_rx_proc.c
 @@ -35,7 +35,11 @@
@@ -1865,7 +1861,7 @@ index e7056f4..81216bf 100644
  
  #include <rte_common.h>
  #include <rte_eal.h>
-@@ -339,13 +343,35 @@ int32_t xran_process_srs_sym(void *arg,
+@@ -339,13 +343,33 @@ int32_t xran_process_srs_sym(void *arg,
              pRbMap = (struct xran_prb_map *) p_xran_dev_ctx->sFHSrsRxPrbMapBbuIoBufCtrl[tti % XRAN_N_FE_BUF_LEN][CC_ID][Ant_ID].sBufferList.pBuffers->pData;
              if(pRbMap)
              {
@@ -1877,12 +1873,6 @@ index e7056f4..81216bf 100644
 +                    section_id_tmp = prb_elem_id_tmp = sect_id;
 +                } else {
 +                    /** Get the prb_elem_id */
-+                    //u_int8_tsection_id_tmp = pRbMap->nPrbElm < 20 ? symb_id - 10: symb_id;    // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                    //u_int8_tprb_elem_id_tmp = 2*section_id_tmp;                               // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                    //u_int8_t section_id_tmp = pRbMap->nPrbElm < 10 ? symb_id - 10: symb_id;   // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                    //u_int8_t prb_elem_id_tmp = section_id_tmp;                                // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                    //if (start_prbu !=0)                                                       // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                    //    prb_elem_id_tmp++;                                                    // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
 +                    int8_t xran_port = xran_dev_ctx_get_port_id(p_xran_dev_ctx);
 +                    u_int8_t mixed_ul_sym_start = 0;
 +                    if (xran_fs_get_slot_type(xran_port, CC_ID, tti, XRAN_SLOT_TYPE_SP)) {
@@ -1891,6 +1881,10 @@ index e7056f4..81216bf 100644
 +
 +                    section_id_tmp = symb_id - mixed_ul_sym_start;     // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
 +                    prb_elem_id_tmp = section_id_tmp;                  // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
++                    //Note for future reference when using MTU 1500
++                    //prb_elem_id_tmp = 2*section_id_tmp;              // For LiteON FR2 : receive UP section ID = 13, MTU 1500
++                    //if (start_prbu !=0)                              // For LiteON FR2 : receive UP section ID = 13, MTU 1500
++                    //    prb_elem_id_tmp++;                           // For LiteON FR2 : receive UP section ID = 13, MTU 1500
 +                }
 +
 +                prbMapElm = &pRbMap->prbMap[prb_elem_id_tmp /*sect_id*/];
@@ -1907,7 +1901,7 @@ index e7056f4..81216bf 100644
              }
              else
              {
-@@ -397,7 +423,27 @@ int32_t xran_process_srs_sym(void *arg,
+@@ -397,7 +421,25 @@ int32_t xran_process_srs_sym(void *arg,
                      else */
                      {
                      struct xran_section_desc *p_sec_desc = NULL;
@@ -1917,26 +1911,24 @@ index e7056f4..81216bf 100644
 +                    if(0 == p_xran_dev_ctx->LiteOnIgnoreUPSectionIdEnable) {
 +                        section_id_tmp = prb_elem_id_tmp = sect_id;
 +                    } else {
-+                        //u_int8_t section_id_tmp = pRbMap->nPrbElm < 20 ? symb_id - 10: symb_id;   // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                        //u_int8_t prb_elem_id_tmp = 2*section_id_tmp;                              // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                        //u_int8_t section_id_tmp = pRbMap->nPrbElm < 10 ? symb_id - 10: symb_id;   // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                        //u_int8_t prb_elem_id_tmp = section_id_tmp;                                // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                        //if (start_prbu !=0)                                                       // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                        //    prb_elem_id_tmp++;                                                    // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
 +                        int8_t xran_port = xran_dev_ctx_get_port_id(p_xran_dev_ctx);
 +                        u_int8_t mixed_ul_sym_start = 0;
 +                        if (xran_fs_get_slot_type(xran_port, CC_ID, tti, XRAN_SLOT_TYPE_SP)) {
 +                            mixed_ul_sym_start = XRAN_NUM_OF_SYMBOL_PER_SLOT - xran_fs_get_num_ul_sym_sp(xran_port, CC_ID, tti);
 +                        }
 +                        u_int8_t section_id_tmp = symb_id - mixed_ul_sym_start;     // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                        u_int8_t prb_elem_id_tmp = section_id_tmp;                  // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
++                        prb_elem_id_tmp = section_id_tmp;                           // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
++                        //Note for future reference when using MTU 1500
++                        //prb_elem_id_tmp = 2*section_id_tmp;                       // For LiteON FR2 : receive UP section ID = 13, MTU 1500
++                        //if (start_prbu !=0)                                       // For LiteON FR2 : receive UP section ID = 13, MTU 1500
++                        //    prb_elem_id_tmp++;                                    // For LiteON FR2 : receive UP section ID = 13, MTU 1500
 +                    }
 +
 +                    prbMapElm = &pRbMap->prbMap[prb_elem_id_tmp /*sect_id*/];
      //                    sec_desc_idx = 0;//prbMapElm->nSecDesc[symb_id];
                          sec_desc_idx = prbMapElm->nSecDesc[symb_id];
  
-@@ -537,14 +583,35 @@ int32_t xran_process_rx_sym(void *arg,
+@@ -537,14 +579,33 @@ int32_t xran_process_rx_sym(void *arg,
          pos = (char*) p_xran_dev_ctx->sFrontHaulRxBbuIoBufCtrl[tti % XRAN_N_FE_BUF_LEN][CC_ID][Ant_ID].sBufferList.pBuffers[symb_id].pData;
          pRbMap = (struct xran_prb_map *) p_xran_dev_ctx->sFrontHaulRxPrbMapBbuIoBufCtrl[tti % XRAN_N_FE_BUF_LEN][CC_ID][Ant_ID].sBufferList.pBuffers->pData;
          if(pRbMap){
@@ -1947,12 +1939,6 @@ index e7056f4..81216bf 100644
 +                section_id_tmp = prb_elem_id_tmp = sect_id;
 +            } else {
 +                /** Get the prb_elem_id */
-+                //u_int8_tsection_id_tmp = pRbMap->nPrbElm < 20 ? symb_id - 10: symb_id;    // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                //u_int8_tprb_elem_id_tmp = 2*section_id_tmp;                               // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                //u_int8_t section_id_tmp = pRbMap->nPrbElm < 10 ? symb_id - 10: symb_id;   // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                //u_int8_t prb_elem_id_tmp = section_id_tmp;                                // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
-+                //if (start_prbu !=0)                                                       // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
-+                //    prb_elem_id_tmp++;                                                    // Temporary hack for LiteON FR2 : receive UP section ID = 13, MTU 1500
 +                int8_t xran_port = xran_dev_ctx_get_port_id(p_xran_dev_ctx);
 +                u_int8_t mixed_ul_sym_start = 0;
 +                if (xran_fs_get_slot_type(xran_port, CC_ID, tti, XRAN_SLOT_TYPE_SP)) {
@@ -1961,6 +1947,10 @@ index e7056f4..81216bf 100644
 +
 +                section_id_tmp = symb_id - mixed_ul_sym_start;     // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
 +                prb_elem_id_tmp = section_id_tmp;                  // hack for LiteON FR2 : receive UP section ID = 13, MTU 9000
++                //Note for future reference when using MTU 1500
++                //prb_elem_id_tmp = 2*section_id_tmp;              // For LiteON FR2 : receive UP section ID = 13, MTU 1500
++                //if (start_prbu !=0)                              // For LiteON FR2 : receive UP section ID = 13, MTU 1500
++                //    prb_elem_id_tmp++;                           // For LiteON FR2 : receive UP section ID = 13, MTU 1500
 +            }
 +
              total_sections=0;
@@ -1974,7 +1964,7 @@ index e7056f4..81216bf 100644
                      {
                          prb_elem_id = i;
                          break;
-@@ -553,7 +620,7 @@ int32_t xran_process_rx_sym(void *arg,
+@@ -553,7 +614,7 @@ int32_t xran_process_rx_sym(void *arg,
              }
              else
              {
@@ -1983,7 +1973,7 @@ index e7056f4..81216bf 100644
              }
  
              prbMapElm = &pRbMap->prbMap[prb_elem_id];
-@@ -597,7 +664,7 @@ int32_t xran_process_rx_sym(void *arg,
+@@ -597,7 +658,7 @@ int32_t xran_process_rx_sym(void *arg,
                      if(p_sec_desc){
                          mb = p_sec_desc->pCtrl;
                          if(mb){
