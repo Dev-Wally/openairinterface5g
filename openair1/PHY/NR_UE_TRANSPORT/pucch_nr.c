@@ -41,6 +41,7 @@
 #include "common/utils/LOG/log.h"
 #include "common/utils/LOG/vcd_signal_dumper.h"
 #include "openair1/PHY/NR_REFSIG/nr_refsig.h"
+#include "PHY/CODING/nrPolar_tools/polar_interface.h"
 
 #include "T.h"
 //#define NR_UNIT_TEST 1
@@ -566,6 +567,12 @@ void nr_uci_encoding(uint64_t payload, uint8_t nr_bit, uint8_t nrofPRB, bool uci
    * Implementing TS 38.212 Subclause 6.3.1.2 and 6.3.2
    *
    */
+
+  // loading libpolar
+  polar_interface_t polar_interface;
+  int ret = load_polar_interface(NULL, &polar_interface);
+  AssertFatal(ret == 0, "Failed to load Polar interface\n");
+
   // A is the payload size, to be provided in function call
   uint8_t A = nr_bit;
   // L is the CRC size
@@ -698,11 +705,7 @@ void nr_uci_encoding(uint64_t payload, uint8_t nr_bit, uint8_t nrofPRB, bool uci
   } else if (A >= 12) {
     // Encoder reversal
     payload = reverse_bits(payload, A);
-
-    polar_encoder_fast(&payload, b, 0,0,
-                       NR_POLAR_UCI_PUCCH_MESSAGE_TYPE, 
-                       A, 
-                       nrofPRB);
+    polar_interface.polar_encoder_fast(&payload, b, 0, 0, NR_POLAR_UCI_PUCCH_MESSAGE_TYPE, A, nrofPRB);
   }
 
   if (uci_on_pusch) {

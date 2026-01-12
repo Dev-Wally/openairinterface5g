@@ -23,13 +23,35 @@ add_library(ldpc MODULE
 set_target_properties(ldpc PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 target_link_libraries(ldpc PRIVATE ldpc_segment ldpc_gen_HEADERS)
 
+
+add_library(polar MODULE
+  nrPolar_tools/nr_polar_encoder.c
+  nrPolar_tools/nr_polar_decoder.c
+  nrPolar_tools/nr_polar_decoding_tools.c
+  nrPolar_tools/nr_polar_init.c
+  nrPolar_tools/nr_polar_kernal_operation.c
+  nrPolar_tools/nr_polar_interleaving_pattern.c
+  nrPolar_tools/nr_polar_sequence_pattern.c
+  nrPolar_tools/nr_polar_kronecker_power_matrices.c
+  nrPolar_tools/nr_polar_matrix_and_array.c
+  nrPolar_tools/nr_bitwise_operations.c
+  nrPolar_tools/nr_crc_byte.c
+  nrPolar_tools/nr_polar_procedures.c
+)
+set_target_properties(polar PROPERTIES
+  LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
+)
+
+
+
 add_dependencies(ldpctest ldpc ldpc_orig)
-add_dependencies(nr-softmodem ldpc ldpc_orig)
-add_dependencies(nr-uesoftmodem ldpc ldpc_orig)
-add_dependencies(nr_ulsim ldpc ldpc_orig)
-add_dependencies(nr_ulschsim ldpc ldpc_orig)
-add_dependencies(nr_dlsim ldpc ldpc_orig)
-add_dependencies(nr_dlschsim ldpc ldpc_orig)
+add_dependencies(polartest polar)
+add_dependencies(nr-softmodem ldpc ldpc_orig polar)
+add_dependencies(nr-uesoftmodem ldpc ldpc_orig polar)
+add_dependencies(nr_ulsim ldpc ldpc_orig polar)
+add_dependencies(nr_ulschsim ldpc ldpc_orig polar)
+add_dependencies(nr_dlsim ldpc ldpc_orig polar)
+add_dependencies(nr_dlschsim ldpc ldpc_orig polar)
 
 ##############################################
 # Base CUDA setting

@@ -39,6 +39,8 @@
 #include "openair1/PHY/NR_REFSIG/nr_refsig_common.h"
 #include "PHY/nr_phy_common/inc/nr_phy_common.h"
 #include "instrumentation.h"
+#include "PHY/CODING/nrPolar_tools/polar_interface.h"
+
 //#define DEBUG_PBCH
 //#define DEBUG_PBCH_ENCODING
 
@@ -412,12 +414,12 @@ int nr_rx_pbch(PHY_VARS_NR_UE *ue,
 		       0, 0,  pbch_a_prime, &pbch_a_interleaved);
   //polar decoding de-rate matching
   uint64_t tmp=0;
-  const uint32_t decoderState = polar_decoder_int16(pbch_e_rx,
-                                                    (uint64_t *)&tmp,
-                                                    0,
-                                                    NR_POLAR_PBCH_MESSAGE_TYPE,
-                                                    NR_POLAR_PBCH_PAYLOAD_BITS,
-                                                    NR_POLAR_PBCH_AGGREGATION_LEVEL);
+  const uint32_t decoderState = polar_interface.polar_decoder_int16(pbch_e_rx,
+                                                                    (uint64_t *)&tmp,
+                                                                    0,
+                                                                    NR_POLAR_PBCH_MESSAGE_TYPE,
+                                                                    NR_POLAR_PBCH_PAYLOAD_BITS,
+                                                                    NR_POLAR_PBCH_AGGREGATION_LEVEL);
   pbch_a_prime = tmp;
 
   nr_downlink_indication_t dl_indication;
