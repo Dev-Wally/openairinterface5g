@@ -160,6 +160,11 @@ void sl_generate_and_map_psbch(c16_t *txF,
                                uint16_t symbol_size,
                                c16_t *psbch_dmrs)
 {
+  // loading libpolar
+  polar_interface_t polar_interface;
+  int ret = load_polar_interface(NULL, &polar_interface);
+  AssertFatal(ret == 0, "Failed to load Polar interface\n");
+
   uint64_t psbch_a_reversed = 0;
   uint16_t num_psbch_modsym = 0, numsym = 0;
   const int mod_order = 2; // QPSK
@@ -178,13 +183,13 @@ void sl_generate_and_map_psbch(c16_t *txF,
 #endif
 
   /// CRC, coding and rate matching
-  polar_encoder_fast(&psbch_a_reversed,
-                     (void *)encoder_output,
-                     0,
-                     0,
-                     SL_NR_POLAR_PSBCH_MESSAGE_TYPE,
-                     SL_NR_POLAR_PSBCH_PAYLOAD_BITS,
-                     SL_NR_POLAR_PSBCH_AGGREGATION_LEVEL);
+  polar_interface.polar_encoder_fast(&psbch_a_reversed,
+                                     (void *)encoder_output,
+                                     0,
+                                     0,
+                                     SL_NR_POLAR_PSBCH_MESSAGE_TYPE,
+                                     SL_NR_POLAR_PSBCH_PAYLOAD_BITS,
+                                     SL_NR_POLAR_PSBCH_AGGREGATION_LEVEL);
 
 #ifdef SL_DEBUG
   for (int i = 0; i < SL_NR_POLAR_PSBCH_E_DWORD; i++)
