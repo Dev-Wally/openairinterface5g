@@ -1701,12 +1701,6 @@ static int generate_tx_pdu(nr_rlc_entity_am_t *entity, char *buffer, int size)
   /* update buffer status */
   entity->common.bstatus.tx_size -= pdu_size;
 
-  /* assign SN to SDU */
-  if (sdu->sdu->sn == -1) {
-    sdu->sdu->sn = entity->tx_next;
-    entity->tx_next = (entity->tx_next + 1) % entity->sn_modulus;
-  }
-
   /* segment if necessary */
   if (pdu_size > size) {
     LOG_D(RLC, "Segmentation (header %d + data %d) / (%d)\n", pdu_header_size, size - pdu_header_size, pdu_size - pdu_header_size);
@@ -1754,7 +1748,7 @@ static int generate_tx_pdu(nr_rlc_entity_am_t *entity, char *buffer, int size)
     entity->force_poll = 0;
   }
   int ret_size = serialize_sdu(entity, sdu, buffer, size, p);
-  LATSEQ_P("D rlc.seg--mac.rlcreceived", "::rlcsegsize%u.Rbuf%u.toa%u.sn%u.so%u.RMbuf%u", ret_size, sdu->sdu, sdu->sdu->time_of_arrival, sdu->sdu->sn, sdu->so, buffer);
+  LATSEQ_P("D rlc.seg--mac.rlcreceived", "::rlcsegsize%u.Rbuf%u.sn%u.so%u.RMbuf%u", ret_size, sdu->sdu, sdu->sdu->sn, sdu->so, buffer);
 
   entity->common.stats.txpdu_pkts++;
   entity->common.stats.txpdu_bytes += ret_size;
@@ -1857,6 +1851,10 @@ void nr_rlc_entity_am_recv_sdu(nr_rlc_entity_t *_entity,
 
   sdu = nr_rlc_new_sdu(buffer, size, sdu_id);
 
+  /* assign SN to SDU, should move this into function nr_rlc_new_sdu()*/
+  sdu->sdu->sn = entity->tx_next;
+  entity->tx_next = (entity->tx_next + 1) % entity->sn_modulus;
+
   LOG_D(RLC, "Created new RLC SDU and append it to the RLC list \n");
 
   nr_rlc_sdu_segment_list_append(&entity->tx_list, &entity->tx_end, sdu);
@@ -1868,7 +1866,7 @@ void nr_rlc_entity_am_recv_sdu(nr_rlc_entity_t *_entity,
   if (entity->common.avg_time_is_on)
     sdu->sdu->time_of_arrival = time_average_now();
 
-  LATSEQ_P("D rlc.buffer--rlc.seg", "::PRbuf%u.Rbuf%u.dl_bs%u.toa%u", buffer, sdu->sdu, entity->common.bstatus.tx_size, sdu->sdu->time_of_arrival);
+  LATSEQ_P("D rlc.buffer--rlc.seg", "::PRbuf%u.Rbuf%u.dl_bs%u", buffer, sdu->sdu, entity->common.bstatus.tx_size);
 }
 
 /*************************************************************************/
