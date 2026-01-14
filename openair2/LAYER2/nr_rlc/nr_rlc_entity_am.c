@@ -1866,7 +1866,7 @@ void nr_rlc_entity_am_recv_sdu(nr_rlc_entity_t *_entity,
   if (entity->common.avg_time_is_on)
     sdu->sdu->time_of_arrival = time_average_now();
 
-  LATSEQ_P("D rlc.buffer--rlc.seg", "::PRbuf%u.Rbuf%u.dl_bs%u", buffer, sdu->sdu, entity->common.bstatus.tx_size);
+  LATSEQ_P("D rlc.buffer--rlc.seg", "::PRbuf%u.Rbuf%u.sn%u.dl_bs%u", buffer, sdu->sdu, sdu->sdu->sn, entity->common.bstatus.tx_size);
 }
 
 /*************************************************************************/
